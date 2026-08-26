@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from telegram_codex_mcp.reader import (
+from telegram_mcp.reader import (
     _display_name,
     _media_metadata,
     _reaction_metadata,

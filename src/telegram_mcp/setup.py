@@ -41,7 +41,7 @@ def _prompt_api_credentials() -> tuple[int, str]:
 
 
 async def _authorize() -> None:
-    print("Telegram → Codex read-only MCP setup")
+    print("Telegram MCP setup")
     print("Credentials stay in this local prompt and macOS Keychain.")
     print("Create an API application first at https://my.telegram.org\n")
 

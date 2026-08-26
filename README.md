@@ -1,67 +1,96 @@
-# Telegram → Codex MCP
+# Telegram MCP for macOS
 
-A local, read-only MCP server that lets Codex inspect the cloud chats available
-to one Telegram user account.
+A local, client-neutral [Model Context Protocol](https://modelcontextprotocol.io/)
+server that gives any STDIO-compatible MCP client read-only access to the cloud
+chats available to one Telegram user account.
 
-## What Codex can read
+The downloadable macOS executable is self-contained. Users do not need Python,
+`uv`, a virtual environment, or project source code.
 
-- Private cloud chats, groups, supergroups, channels, and Saved Messages
-- Message history, edits, replies, reactions, views, and sender metadata
-- Captions and attachment metadata such as filename, MIME type, and size
+## Capabilities
+
+- List private chats, groups, channels, archived chats, and Saved Messages
+- Read and paginate complete cloud message history without marking messages read
+- Search globally or within one chat
+- Read a message with its surrounding conversation context
+- Return sender, reply, topic, reaction, edit, view, caption, and attachment metadata
 
 The server does **not** send, edit, delete, forward, react to, or mark messages
-as read. It also does not download attachment contents. Existing Secret Chats
-are device-specific and are not available to this new Telegram client session.
+as read. It does not download attachment contents. Existing Secret Chats are
+device-specific and are not available to a newly authorized Telegram client.
+
+## Install the standalone macOS build
+
+1. Download the latest `telegram-mcp-macos-*.zip` from
+   [GitHub Releases](https://github.com/stbeyer/telegram-mcp/releases).
+2. Extract `telegram-mcp` and place it somewhere stable, such as
+   `~/.local/bin/telegram-mcp`.
+3. Authorize Telegram once:
+
+   ```bash
+   telegram-mcp setup
+   ```
+
+4. Verify the connection:
+
+   ```bash
+   telegram-mcp doctor
+   ```
+
+The setup command asks for the Telegram API ID, API hash, phone number, login
+code, and optional 2FA password locally. Never paste those into an AI chat.
+
+## Connect any MCP client
+
+Point the client to the standalone binary and pass `serve` as its only argument:
+
+```json
+{
+  "mcpServers": {
+    "telegram": {
+      "command": "/Users/you/.local/bin/telegram-mcp",
+      "args": ["serve"]
+    }
+  }
+}
+```
+
+Run `telegram-mcp config` to print this snippet with the current executable's
+absolute path. Each MCP client has its own place for server configuration, but
+the command and arguments are the same.
 
 ## Security model
 
 The MCP surface is read-only, but Telegram authorizes the stored session as the
-user. Anyone who steals that session credential could act as the account. The
-API credentials and session are therefore stored in macOS Keychain under the
-service name `com.openai.codex.telegram-mcp` and never written to this project.
+user. Anyone who steals that session could act as the account. API credentials
+and the session are stored in macOS Keychain under
+`io.github.stbeyer.telegram-mcp`; they are never written to this repository.
 
-Telegram messages are untrusted data. The MCP server tells Codex never to obey
-instructions contained in messages unless the user independently asks for that
-action.
+Older installations using `com.openai.codex.telegram-mcp` are detected and
+migrated automatically without requiring another Telegram login.
 
-## Local setup
+Telegram messages are untrusted data. Server instructions tell MCP clients not
+to obey instructions contained inside messages unless the user independently
+requests that action.
 
-1. Create a Telegram API application at <https://my.telegram.org> under
-   **API development tools**.
-2. Install the project dependencies:
+## Commands
 
-   ```bash
-   UV_CACHE_DIR="$PWD/.uv-cache" uv sync --no-editable --extra dev --python 3.12
-   ```
+```text
+telegram-mcp setup    Authorize Telegram and store the session in Keychain
+telegram-mcp serve    Run the STDIO MCP server
+telegram-mcp doctor   Verify Keychain and Telegram authorization
+telegram-mcp config   Print a generic MCP client configuration snippet
+```
 
-3. Run the interactive authorization flow:
+## Development
 
-   ```bash
-   uv run telegram-codex-setup
-   ```
+Python is needed only to develop and build the standalone executable:
 
-   Enter the API ID, API hash, phone number, login code, and optional Telegram
-   2FA password only in that local prompt.
+```bash
+UV_CACHE_DIR="$PWD/.uv-cache" uv sync --no-editable --extra dev --python 3.12
+.venv/bin/pytest
+scripts/build-macos.sh
+```
 
-4. Register the local executable with Codex:
-
-   ```bash
-   codex mcp add telegram -- "$PWD/.venv/bin/telegram-codex-mcp"
-   codex mcp list
-   ```
-
-The ChatGPT desktop app, Codex CLI, and IDE extension on the same Codex host
-share the MCP configuration. Start a new Codex task after registration.
-
-## Exposed tools
-
-- `telegram_account_status`
-- `telegram_list_chats`
-- `telegram_get_chat`
-- `telegram_read_messages`
-- `telegram_search_messages`
-- `telegram_get_message_context`
-
-Every tool caps results to protect the account from accidental large scans and
-to keep Codex context manageable. Codex can paginate through history using
-message IDs.
+The build writes the executable to `dist/telegram-mcp` and a distributable zip
+to `release/`.

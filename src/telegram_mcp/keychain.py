@@ -8,9 +8,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import keyring
+from keyring.errors import KeyringError
 
 
-SERVICE_NAME = "com.openai.codex.telegram-mcp"
+SERVICE_NAME = "io.github.stbeyer.telegram-mcp"
+LEGACY_SERVICE_NAMES = ("com.openai.codex.telegram-mcp",)
 
 
 class CredentialError(RuntimeError):
@@ -25,7 +27,21 @@ class TelegramCredentials:
 
 
 def get_secret(name: str) -> str | None:
-    return keyring.get_password(SERVICE_NAME, name)
+    value = keyring.get_password(SERVICE_NAME, name)
+    if value:
+        return value
+
+    for legacy_service in LEGACY_SERVICE_NAMES:
+        value = keyring.get_password(legacy_service, name)
+        if not value:
+            continue
+        try:
+            keyring.set_password(SERVICE_NAME, name, value)
+        except KeyringError:
+            # The legacy entry is still usable even if migration is denied.
+            pass
+        return value
+    return None
 
 
 def set_secret(name: str, value: str) -> None:
@@ -50,7 +66,7 @@ def load_credentials() -> TelegramCredentials:
     if missing:
         names = ", ".join(missing)
         raise CredentialError(
-            "Telegram setup is incomplete. Run telegram-codex-setup locally "
+            "Telegram setup is incomplete. Run `telegram-mcp setup` locally "
             f"(missing Keychain items: {names})."
         )
     try:

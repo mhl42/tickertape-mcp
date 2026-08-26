@@ -140,7 +140,7 @@ async def telegram_client() -> AsyncIterator[TelegramClient]:
     try:
         if not await client.is_user_authorized():
             raise RuntimeError(
-                "The Telegram session is missing or was revoked. Run telegram-codex-setup locally."
+                "The Telegram session is missing or was revoked. Run `telegram-mcp setup` locally."
             )
         yield client
     finally:

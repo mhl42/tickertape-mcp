@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "telegram-codex-mcp"
-version = "0.1.0"
-description = "Local, read-only Telegram user-account MCP server for Codex"
+name = "telegram-mcp"
+version = "0.2.0"
+description = "Local, read-only Telegram user-account MCP server for macOS"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
@@ -16,16 +16,16 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+  "pyinstaller>=6.16,<7",
   "pytest>=8,<9",
   "pytest-asyncio>=1,<2",
 ]
 
 [project.scripts]
-telegram-codex-mcp = "telegram_codex_mcp.server:main"
-telegram-codex-setup = "telegram_codex_mcp.setup:main"
+telegram-mcp = "telegram_mcp.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/telegram_codex_mcp"]
+packages = ["src/telegram_mcp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

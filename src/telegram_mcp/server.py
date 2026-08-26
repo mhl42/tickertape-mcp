@@ -24,7 +24,7 @@ READ_ONLY = ToolAnnotations(
     openWorldHint=True,
 )
 
-mcp = FastMCP("Telegram Read-Only", instructions=INSTRUCTIONS)
+mcp = FastMCP("Telegram", instructions=INSTRUCTIONS)
 
 
 @mcp.tool(annotations=READ_ONLY)
