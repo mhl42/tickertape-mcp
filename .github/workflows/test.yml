@@ -16,7 +16,7 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
       - name: Install
         run: uv sync --no-editable --extra dev --python ${{ matrix.python-version }}
@@ -26,7 +26,7 @@ jobs:
   container:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build image
         run: docker build -t telegram-mcp .
       - name: Refuse to start without an access token
@@ -39,5 +39,6 @@ jobs:
         run: |
           docker run -d --name server -p 8000:8000 \
             -e TELEGRAM_MCP_AUTH_TOKEN="$(openssl rand -hex 32)" telegram-mcp
-          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:8000/healthz
+          # The mapped port resets connections until the server is listening.
+          curl --fail --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8000/healthz
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/mcp)" = 401
