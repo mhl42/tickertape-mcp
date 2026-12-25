@@ -1,0 +1,43 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: uv sync --no-editable --extra dev --python ${{ matrix.python-version }}
+      - name: Test
+        run: .venv/bin/pytest
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t telegram-mcp .
+      - name: Refuse to start without an access token
+        run: |
+          if docker run --rm telegram-mcp; then
+            echo "The server started without TELEGRAM_MCP_AUTH_TOKEN" >&2
+            exit 1
+          fi
+      - name: Serve the health check
+        run: |
+          docker run -d --name server -p 8000:8000 \
+            -e TELEGRAM_MCP_AUTH_TOKEN="$(openssl rand -hex 32)" telegram-mcp
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:8000/healthz
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/mcp)" = 401
