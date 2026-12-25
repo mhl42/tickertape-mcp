@@ -14,7 +14,7 @@ It runs in two ways:
 
 | Mode | Transport | Credentials live in | Use it for |
 |---|---|---|---|
-| [Local](#run-locally-on-macos) | STDIO | macOS Keychain | Desktop clients on your Mac |
+| [Local](#run-locally) | STDIO | Your system's credential store | Desktop clients on your macOS, Windows, or Linux computer |
 | [Self-hosted](#self-host-for-remote-clients) | Streamable HTTP | Your host's secret store | Web, mobile, and any other remote client |
 
 Both modes are for a single user: you run your own copy for your own account.
@@ -70,7 +70,21 @@ data with AI, and that may cover what this server does.
 Never paste the API hash, a login code, your 2FA password, or a session into an
 AI chat. Setup asks for them in your terminal only.
 
-## Run locally on macOS
+## Run locally
+
+Setup stores your credentials in the credential store of your system:
+
+| System | Credential store | Install with |
+|---|---|---|
+| macOS | Keychain | [Executable](#macos) or [uv](#windows-and-linux) |
+| Windows | Credential Manager | [uv](#windows-and-linux) |
+| Linux desktop | Secret Service keyring, such as GNOME Keyring or KWallet | [uv](#windows-and-linux) |
+
+The stores are tested automatically on all three systems, on Linux with GNOME
+Keyring. KWallet has not been tested, and neither has a login to a real Telegram
+account on Windows or Linux.
+
+### macOS
 
 The macOS executable is self-contained: no Python, `uv`, virtual environment, or
 source code is needed. Release builds are for Apple Silicon.
@@ -79,19 +93,43 @@ source code is needed. Release builds are for Apple Silicon.
    [GitHub Releases](https://github.com/mhl42/tickertape-mcp/releases).
 2. Extract `tickertape-mcp` and place it somewhere stable, such as
    `~/.local/bin/tickertape-mcp`.
-3. Authorize Telegram once:
+
+Continue with [Authorize and connect](#authorize-and-connect).
+
+### Windows and Linux
+
+Install [uv](https://docs.astral.sh/uv/) and Git, then run:
+
+```bash
+uv tool install --python 3.12 git+https://github.com/mhl42/tickertape-mcp
+```
+
+If the `tickertape-mcp` command is not found afterwards, run
+`uv tool update-shell` and open a new terminal.
+
+Linux needs a running and unlocked Secret Service keyring, which GNOME and KDE
+desktops normally provide. A server without a desktop session usually has none,
+and neither does a container or WSL. There, setup stops before logging in. Create a session
+with `tickertape-mcp setup --export-env` and supply the three `TELEGRAM_*`
+variables it prints from a secret manager instead. Variables kept in an MCP
+client's configuration file are stored in plain text, where any program or
+backup that can read the file can take over your account.
+
+### Authorize and connect
+
+1. Authorize Telegram once:
 
    ```bash
    tickertape-mcp setup
    ```
 
-4. Verify the connection:
+2. Verify the connection:
 
    ```bash
    tickertape-mcp doctor
    ```
 
-Then point your MCP client to the binary and pass `serve` as its only argument:
+Then point your MCP client to the executable and pass `serve` as its only argument:
 
 ```json
 {
@@ -134,7 +172,7 @@ Run the login on your own machine, not on the host:
 docker run --rm -it tickertape-mcp tickertape-mcp setup --export-env
 ```
 
-If you have the macOS binary, version 0.3.0 or later, `tickertape-mcp setup
+If you have a [local installation](#run-locally), version 0.3.0 or later, `tickertape-mcp setup
 --export-env` does the same.
 
 This logs in and prints `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and
@@ -301,8 +339,8 @@ known limitations. Read it before hosting this anywhere. In short:
 
 - **The session is the account.** The tools are read-only, but Telegram
   authorizes the stored session as you, with no narrower scope. Anyone who
-  steals it could act as your account. Locally it lives in macOS Keychain under
-  `io.github.mhl42.tickertape-mcp`; hosted, it lives in your host's secret store
+  steals it could act as your account. Locally it lives in your system's credential
+  store under `io.github.mhl42.tickertape-mcp`; hosted, it lives in your host's secret store
   and the host can read it, so choose a host you trust with the whole account.
 - **The access token guards the hosted endpoint.** Anyone who obtains it can
   read everything the tools expose. Generate it randomly, and keep it out of
@@ -346,7 +384,7 @@ for yourself before you connect an account. This note is not legal advice.
 ## Commands
 
 ```text
-tickertape-mcp setup               Authorize Telegram and store the session in Keychain
+tickertape-mcp setup               Authorize Telegram and store the session in the system credential store
 tickertape-mcp setup --export-env  Create a separate session and print it for a hosted server
 tickertape-mcp serve               Run the STDIO MCP server
 tickertape-mcp serve --http        Run the authenticated HTTP MCP server (--host, --port)
@@ -362,6 +400,16 @@ Python 3.11 to 3.13 and [uv](https://docs.astral.sh/uv/) are needed to develop:
 uv sync --no-editable --extra dev
 .venv/bin/pytest
 ```
+
+Tests use a fake credential store. To also test the real one, under service
+names of their own that are removed afterwards:
+
+```bash
+TICKERTAPE_TEST_SYSTEM_STORE=1 .venv/bin/pytest tests/test_system_store.py
+```
+
+On a Linux machine without a desktop session, put `scripts/with-test-keyring.sh`
+before `.venv/bin/pytest`.
 
 Run the HTTP server from source:
 
@@ -382,7 +430,7 @@ to `release/`.
 |---|---|
 | `server.py` | Tool definitions and the STDIO entry point |
 | `reader.py` | Read-only Telegram operations |
-| `keychain.py` | Credentials from Keychain or environment variables |
+| `keychain.py` | Credentials from the system credential store or environment variables |
 | `setup.py` | Interactive Telegram login |
 | `http_server.py` | HTTP transport and bearer-token authentication |
 | `oauth.py` | Single-user OAuth authorization server |
