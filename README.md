@@ -64,11 +64,11 @@ You need your own Telegram API application. Create one at
 note its API ID and API hash. Keep the API hash private; this project does not
 ship one.
 
-Never paste the API hash, a login code, your 2FA password, or a session into an
-AI chat. Setup asks for them in your terminal only.
-
 Also read [Telegram terms](#telegram-terms) first: Telegram restricts using its
 data with AI, and that may cover what this server does.
+
+Never paste the API hash, a login code, your 2FA password, or a session into an
+AI chat. Setup asks for them in your terminal only.
 
 ## Run locally on macOS
 
