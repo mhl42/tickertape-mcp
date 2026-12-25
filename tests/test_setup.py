@@ -38,6 +38,7 @@ def stored(monkeypatch) -> list[dict]:
     monkeypatch.setattr(setup, "TelegramClient", FakeClient)
     # Real session strings are validated on construction; record the raw value.
     monkeypatch.setattr(setup, "StringSession", lambda value: value)
+    monkeypatch.setattr(setup, "check_store", lambda: None)
     monkeypatch.setattr(setup, "get_secret", keychain.get)
     monkeypatch.setattr(setup, "store_credentials", lambda **kwargs: saved.append(kwargs))
     monkeypatch.setattr("builtins.input", lambda prompt="": "")
@@ -67,3 +68,27 @@ def test_setup_tolerates_a_missing_keychain_backend(monkeypatch) -> None:
 
     monkeypatch.setattr(setup, "get_secret", no_backend)
     assert setup._stored("session") is None
+
+
+def test_setup_stops_before_the_login_without_a_credential_store(stored, monkeypatch) -> None:
+    def no_backend() -> None:
+        raise setup.KeyringError("locked")
+
+    monkeypatch.setattr(setup, "check_store", no_backend)
+    with pytest.raises(SystemExit, match="locked"):
+        asyncio.run(setup._authorize())
+    assert FakeClient.created_with == []
+    assert stored == []
+
+
+def test_export_env_works_without_a_credential_store(stored, monkeypatch, capsys) -> None:
+    def no_backend(*args) -> None:
+        raise setup.KeyringError("no backend")
+
+    answers = iter(["123"])
+    monkeypatch.setattr(setup, "check_store", no_backend)
+    monkeypatch.setattr(setup, "get_secret", no_backend)
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+    monkeypatch.setattr(setup.getpass, "getpass", lambda prompt="": "hash")
+    asyncio.run(setup._authorize(export_env=True))
+    assert "TELEGRAM_SESSION=new-session" in capsys.readouterr().out

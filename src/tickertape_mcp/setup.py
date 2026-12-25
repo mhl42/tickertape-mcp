@@ -12,11 +12,18 @@ from telethon.sessions import StringSession
 
 from keyring.errors import KeyringError
 
-from .keychain import ENV_NAMES, get_secret, store_credentials
+from .keychain import (
+    ENV_NAMES,
+    STORE_NAME,
+    check_store,
+    get_secret,
+    store_credentials,
+    store_unavailable_message,
+)
 
 
 def _stored(name: str) -> str | None:
-    """Read a Keychain item, treating a missing keychain backend as empty."""
+    """Read a stored credential, treating a missing credential store as empty."""
     try:
         return get_secret(name)
     except KeyringError:
@@ -27,7 +34,7 @@ def _prompt_api_credentials() -> tuple[int, str]:
     existing_id = _stored("api_id")
     existing_hash = _stored("api_hash")
     if existing_id and existing_hash:
-        reuse = input("Reuse Telegram API credentials already in Keychain? [Y/n]: ").strip()
+        reuse = input(f"Reuse Telegram API credentials already in {STORE_NAME}? [Y/n]: ").strip()
         if reuse.lower() not in {"n", "no"}:
             try:
                 return int(existing_id), existing_hash
@@ -64,9 +71,14 @@ async def _authorize(*, export_env: bool = False) -> None:
     print("Tickertape setup")
     if export_env:
         print("This creates a separate Telegram session for a hosted server.")
-        print("Any session already stored in Keychain is left unchanged.")
+        print(f"Any session already stored in {STORE_NAME} is left unchanged.")
     else:
-        print("Credentials stay in this local prompt and macOS Keychain.")
+        print(f"Credentials stay in this local prompt and {STORE_NAME}.")
+        # Find out before the login, which would leave an unused session behind.
+        try:
+            check_store()
+        except KeyringError as exc:
+            raise SystemExit(store_unavailable_message(exc)) from None
     print("Create an API application first at https://my.telegram.org\n")
 
     api_id, api_hash = _prompt_api_credentials()
@@ -108,7 +120,7 @@ async def _authorize(*, export_env: bool = False) -> None:
         if export_env:
             _print_environment(api_id=api_id, api_hash=api_hash, session=session)
         else:
-            print("API credentials and the session are stored in macOS Keychain.")
+            print(f"API credentials and the session are stored in {STORE_NAME}.")
         print("No messages were copied or archived.")
     finally:
         await client.disconnect()
