@@ -222,8 +222,8 @@ curl http://localhost:8000/healthz
 [Fly.io](https://fly.io) runs the container on a small virtual machine and gives
 it an HTTPS address. The included [`fly.toml`](fly.toml) configures one
 always-on machine with 256 MB of memory, which is billed while it runs; see
-[Fly.io's pricing](https://fly.io/pricing/). These steps were checked
-against Fly.io's documentation and CLI, but have not been run on Fly.io yet.
+[Fly.io's pricing](https://fly.io/pricing/). The hosted server has been
+confirmed to work on Fly.io with Claude as the client.
 
 You need the [Fly CLI](https://fly.io/docs/flyctl/install/), a Fly.io account
 (`fly auth signup`), Git, and [uv](https://docs.astral.sh/uv/). You do not need
