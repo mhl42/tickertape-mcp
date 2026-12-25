@@ -64,7 +64,7 @@ async def _authorize(*, export_env: bool = False) -> None:
     print("Telegram MCP setup")
     if export_env:
         print("This creates a separate Telegram session for a hosted server.")
-        print("The session in macOS Keychain is left unchanged.")
+        print("Any session already stored in Keychain is left unchanged.")
     else:
         print("Credentials stay in this local prompt and macOS Keychain.")
     print("Create an API application first at https://my.telegram.org\n")

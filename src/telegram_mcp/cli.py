@@ -31,7 +31,7 @@ def print_client_config() -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="telegram-mcp",
-        description="Read-only Telegram MCP server for macOS",
+        description="Read-only Telegram MCP server",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command")
@@ -48,11 +48,12 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument(
         "--http",
         action="store_true",
-        help="serve Streamable HTTP at /mcp, protected by TELEGRAM_MCP_AUTH_TOKEN",
+        help="serve Streamable HTTP at /mcp, protected by TELEGRAM_MCP_AUTH_TOKEN; "
+        "set TELEGRAM_MCP_PUBLIC_URL to also offer OAuth sign-in",
     )
     serve.add_argument("--host", default=None, help="HTTP bind address (default: 127.0.0.1)")
     serve.add_argument("--port", type=int, default=None, help="HTTP port (default: $PORT or 8000)")
-    subparsers.add_parser("doctor", help="verify Keychain and Telegram authorization")
+    subparsers.add_parser("doctor", help="verify credentials and Telegram authorization")
     subparsers.add_parser("config", help="print a generic MCP client configuration snippet")
     return parser
 

@@ -1,6 +1,8 @@
-"""MCP server entry point."""
+"""MCP server definition and STDIO entry point."""
 
 from __future__ import annotations
+
+from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -24,16 +26,11 @@ READ_ONLY = ToolAnnotations(
     openWorldHint=True,
 )
 
-mcp = FastMCP("Telegram", instructions=INSTRUCTIONS)
-
-
-@mcp.tool(annotations=READ_ONLY)
 async def telegram_account_status() -> dict:
     """Verify authorization and show the Telegram account and enforced scope."""
     return await reader.account_status()
 
 
-@mcp.tool(annotations=READ_ONLY)
 async def telegram_list_chats(limit: int = 50, query: str | None = None) -> dict:
     """List cloud chats, including archived chats, newest activity first.
 
@@ -43,13 +40,11 @@ async def telegram_list_chats(limit: int = 50, query: str | None = None) -> dict
     return await reader.list_chats(limit=limit, query=query)
 
 
-@mcp.tool(annotations=READ_ONLY)
 async def telegram_get_chat(chat_id: str) -> dict:
     """Get metadata for one chat by returned ID, exact username, or exact title."""
     return await reader.get_chat(chat_id)
 
 
-@mcp.tool(annotations=READ_ONLY)
 async def telegram_read_messages(
     chat_id: str,
     limit: int = 50,
@@ -67,7 +62,6 @@ async def telegram_read_messages(
     )
 
 
-@mcp.tool(annotations=READ_ONLY)
 async def telegram_search_messages(
     query: str,
     chat_id: str | None = None,
@@ -77,7 +71,6 @@ async def telegram_search_messages(
     return await reader.search_messages(query=query, chat_id=chat_id, limit=limit)
 
 
-@mcp.tool(annotations=READ_ONLY)
 async def telegram_get_message_context(
     chat_id: str,
     message_id: int,
@@ -93,8 +86,26 @@ async def telegram_get_message_context(
     )
 
 
+TOOLS = (
+    telegram_account_status,
+    telegram_list_chats,
+    telegram_get_chat,
+    telegram_read_messages,
+    telegram_search_messages,
+    telegram_get_message_context,
+)
+
+
+def create_server(**settings: Any) -> FastMCP:
+    """Build a server with the read-only tools; `settings` configure the transport."""
+    mcp = FastMCP("Telegram", instructions=INSTRUCTIONS, **settings)
+    for tool in TOOLS:
+        mcp.add_tool(tool, annotations=READ_ONLY)
+    return mcp
+
+
 def main() -> None:
-    mcp.run(transport="stdio")
+    create_server().run(transport="stdio")
 
 
 if __name__ == "__main__":
