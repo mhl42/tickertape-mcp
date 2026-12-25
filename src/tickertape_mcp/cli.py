@@ -19,7 +19,7 @@ def executable_path() -> str:
 def print_client_config() -> None:
     config = {
         "mcpServers": {
-            "telegram": {
+            "tickertape": {
                 "command": executable_path(),
                 "args": ["serve"],
             }
@@ -30,14 +30,30 @@ def print_client_config() -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="telegram-mcp",
-        description="Read-only Telegram MCP server for macOS",
+        prog="tickertape-mcp",
+        description="Tickertape: an unofficial read-only MCP server for Telegram",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command")
-    subparsers.add_parser("setup", help="authorize Telegram and store the session in Keychain")
-    subparsers.add_parser("serve", help="run the STDIO MCP server")
-    subparsers.add_parser("doctor", help="verify Keychain and Telegram authorization")
+    setup = subparsers.add_parser(
+        "setup", help="authorize Telegram and store the session in Keychain"
+    )
+    setup.add_argument(
+        "--export-env",
+        action="store_true",
+        help="create a separate session for a hosted server and print it as "
+        "environment variables instead of storing it in Keychain",
+    )
+    serve = subparsers.add_parser("serve", help="run the MCP server (STDIO by default)")
+    serve.add_argument(
+        "--http",
+        action="store_true",
+        help="serve Streamable HTTP at /mcp, protected by TICKERTAPE_AUTH_TOKEN; "
+        "set TICKERTAPE_PUBLIC_URL to also offer OAuth sign-in",
+    )
+    serve.add_argument("--host", default=None, help="HTTP bind address (default: 127.0.0.1)")
+    serve.add_argument("--port", type=int, default=None, help="HTTP port (default: $PORT or 8000)")
+    subparsers.add_parser("doctor", help="verify credentials and Telegram authorization")
     subparsers.add_parser("config", help="print a generic MCP client configuration snippet")
     return parser
 
@@ -48,9 +64,15 @@ def main() -> int:
     if args.command == "setup":
         from .setup import main as setup_main
 
-        setup_main()
+        setup_main(export_env=args.export_env)
         return 0
     if args.command == "serve":
+        if args.http:
+            from .http_server import DEFAULT_HOST, main as http_main
+
+            return http_main(host=args.host or DEFAULT_HOST, port=args.port)
+        if args.host is not None or args.port is not None:
+            parser.error("--host and --port require --http")
         from .server import main as server_main
 
         server_main()

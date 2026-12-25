@@ -9,3 +9,8 @@ build/
 dist/
 downloads/
 release/
+
+# Exported credentials must never be committed.
+.env
+.env.*
+*.env

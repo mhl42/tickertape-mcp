@@ -1,7 +1,7 @@
 from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 
-hidden_imports = collect_submodules("keyring.backends")
+hidden_imports = collect_submodules("keyring.backends") + collect_submodules("uvicorn")
 metadata = copy_metadata("keyring") + copy_metadata("mcp")
 
 a = Analysis(
@@ -25,7 +25,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name="telegram-mcp",
+    name="tickertape-mcp",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

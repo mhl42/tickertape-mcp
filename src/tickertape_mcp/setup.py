@@ -10,12 +10,22 @@ from telethon import TelegramClient
 from telethon.errors import SessionPasswordNeededError
 from telethon.sessions import StringSession
 
-from .keychain import get_secret, store_credentials
+from keyring.errors import KeyringError
+
+from .keychain import ENV_NAMES, get_secret, store_credentials
+
+
+def _stored(name: str) -> str | None:
+    """Read a Keychain item, treating a missing keychain backend as empty."""
+    try:
+        return get_secret(name)
+    except KeyringError:
+        return None
 
 
 def _prompt_api_credentials() -> tuple[int, str]:
-    existing_id = get_secret("api_id")
-    existing_hash = get_secret("api_hash")
+    existing_id = _stored("api_id")
+    existing_hash = _stored("api_hash")
     if existing_id and existing_hash:
         reuse = input("Reuse Telegram API credentials already in Keychain? [Y/n]: ").strip()
         if reuse.lower() not in {"n", "no"}:
@@ -40,13 +50,29 @@ def _prompt_api_credentials() -> tuple[int, str]:
     return api_id, api_hash
 
 
-async def _authorize() -> None:
-    print("Telegram MCP setup")
-    print("Credentials stay in this local prompt and macOS Keychain.")
+def _print_environment(*, api_id: int, api_hash: str, session: str) -> None:
+    print("\nStore these as secrets on the host that runs `tickertape-mcp serve --http`.")
+    print("The session grants full access to this Telegram account: do not paste")
+    print("it into an AI chat, a repository, or a shared document.\n")
+    print(f"{ENV_NAMES['api_id']}={api_id}")
+    print(f"{ENV_NAMES['api_hash']}={api_hash}")
+    print(f"{ENV_NAMES['session']}={session}")
+    print("\nRevoke it at any time in Telegram under Settings > Devices.")
+
+
+async def _authorize(*, export_env: bool = False) -> None:
+    print("Tickertape setup")
+    if export_env:
+        print("This creates a separate Telegram session for a hosted server.")
+        print("Any session already stored in Keychain is left unchanged.")
+    else:
+        print("Credentials stay in this local prompt and macOS Keychain.")
     print("Create an API application first at https://my.telegram.org\n")
 
     api_id, api_hash = _prompt_api_credentials()
-    existing_session = get_secret("session") or ""
+    # A hosted server needs its own session: Telegram can invalidate one that
+    # is used from two machines at the same time.
+    existing_session = "" if export_env else (_stored("session") or "")
     client = TelegramClient(StringSession(existing_session), api_id, api_hash)
 
     await client.connect()
@@ -71,22 +97,26 @@ async def _authorize() -> None:
         session = client.session.save()
         if not session:
             raise RuntimeError("Telegram did not produce a reusable session.")
-        store_credentials(api_id=api_id, api_hash=api_hash, session=session)
+        if not export_env:
+            store_credentials(api_id=api_id, api_hash=api_hash, session=session)
         display_name = " ".join(
             part for part in (getattr(me, "first_name", None), getattr(me, "last_name", None)) if part
         )
         username = getattr(me, "username", None)
         identity = display_name or (f"@{username}" if username else str(me.id))
         print(f"\nAuthorized Telegram account: {identity} (ID {me.id})")
-        print("API credentials and the session are stored in macOS Keychain.")
+        if export_env:
+            _print_environment(api_id=api_id, api_hash=api_hash, session=session)
+        else:
+            print("API credentials and the session are stored in macOS Keychain.")
         print("No messages were copied or archived.")
     finally:
         await client.disconnect()
 
 
-def main() -> None:
+def main(*, export_env: bool = False) -> None:
     try:
-        asyncio.run(_authorize())
+        asyncio.run(_authorize(export_env=export_env))
     except KeyboardInterrupt:
         raise SystemExit("\nSetup cancelled.") from None
 

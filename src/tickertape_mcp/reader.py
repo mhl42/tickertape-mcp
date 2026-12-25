@@ -1,4 +1,11 @@
-"""Read-only Telegram operations used by the MCP tools."""
+"""Telegram operations used by the MCP tools.
+
+Nothing here sends, edits, or deletes. Three rules keep the server inside
+Telegram's API terms: messages handed out are marked read, as they would be in
+any Telegram app; broadcast channels are left out, because a client that shows
+channel content must also show Telegram's sponsored messages; and messages set
+to self-destruct are never returned, so no copy outlives them.
+"""
 
 from __future__ import annotations
 
@@ -16,6 +23,9 @@ DEFAULT_LIMIT = 50
 MAX_LIMIT = 100
 MAX_CONTEXT_SIDE = 50
 PREVIEW_LENGTH = 240
+# Global search drops channel posts and self-destructing messages, so it looks
+# at up to this many times `limit` results to fill a page.
+SEARCH_SCAN_FACTOR = 3
 
 
 def bounded_limit(value: int | None, *, default: int = DEFAULT_LIMIT, maximum: int = MAX_LIMIT) -> int:
@@ -128,6 +138,31 @@ def _media_metadata(message: Any) -> dict[str, Any] | None:
     return result
 
 
+def _is_broadcast_channel(entity: Any) -> bool:
+    """True for one-to-many channels; groups and supergroups are not included."""
+    return bool(getattr(entity, "broadcast", False))
+
+
+def _self_destructs(message: Any) -> bool:
+    """True for messages with an auto-delete timer or self-destructing media."""
+    if getattr(message, "ttl_period", None):
+        return True
+    return bool(getattr(getattr(message, "media", None), "ttl_seconds", None))
+
+
+async def _mark_read(client: Any, entity: Any, dialog: Any, max_id: int | None) -> bool | None:
+    """Mark the chat read up to `max_id`. None means there was nothing to mark."""
+    if max_id is None:
+        return None
+    already_read = getattr(getattr(dialog, "dialog", None), "read_inbox_max_id", None)
+    if isinstance(already_read, int) and max_id <= already_read:
+        return True
+    try:
+        return bool(await client.send_read_acknowledge(entity, max_id=max_id))
+    except Exception:
+        return False
+
+
 @asynccontextmanager
 async def telegram_client() -> AsyncIterator[TelegramClient]:
     credentials = load_credentials()
@@ -140,7 +175,7 @@ async def telegram_client() -> AsyncIterator[TelegramClient]:
     try:
         if not await client.is_user_authorized():
             raise RuntimeError(
-                "The Telegram session is missing or was revoked. Run `telegram-mcp setup` locally."
+                "The Telegram session is missing or was revoked. Run `tickertape-mcp setup` locally."
             )
         yield client
     finally:
@@ -148,6 +183,16 @@ async def telegram_client() -> AsyncIterator[TelegramClient]:
 
 
 async def _resolve_chat(client: TelegramClient, chat_id: str) -> tuple[Any, Any]:
+    entity, dialog = await _find_chat(client, chat_id)
+    if _is_broadcast_channel(entity):
+        raise ValueError(
+            f"{dialog.name!r} is a broadcast channel. Channels are not available "
+            "through this server."
+        )
+    return entity, dialog
+
+
+async def _find_chat(client: TelegramClient, chat_id: str) -> tuple[Any, Any]:
     value = str(chat_id).strip()
     if not value:
         raise ValueError("chat_id cannot be empty")
@@ -219,8 +264,12 @@ async def account_status() -> dict[str, Any]:
                 "name": _display_name(me),
                 "username": getattr(me, "username", None),
             },
-            "scope": "all cloud chats visible to this Telegram account",
+            "scope": (
+                "cloud chats visible to this Telegram account, except broadcast "
+                "channels and self-destructing messages"
+            ),
             "writes_exposed": False,
+            "marks_messages_read": True,
             "attachment_downloads_exposed": False,
         }
 
@@ -231,12 +280,16 @@ async def list_chats(*, limit: int = DEFAULT_LIMIT, query: str | None = None) ->
     items: list[dict[str, Any]] = []
     async with telegram_client() as client:
         async for dialog in client.iter_dialogs(limit=None):
+            if _is_broadcast_channel(dialog.entity):
+                continue
             username = getattr(dialog.entity, "username", None)
             haystack = f"{dialog.name} {username or ''}".casefold()
             if needle and needle not in haystack:
                 continue
             last_message = getattr(dialog, "message", None)
-            preview = (getattr(last_message, "raw_text", None) or "")[:PREVIEW_LENGTH]
+            preview = ""
+            if last_message is not None and not _self_destructs(last_message):
+                preview = (getattr(last_message, "raw_text", None) or "")[:PREVIEW_LENGTH]
             items.append(
                 {
                     "chat_id": str(dialog.id),
@@ -257,7 +310,13 @@ async def list_chats(*, limit: int = DEFAULT_LIMIT, query: str | None = None) ->
             )
             if len(items) >= limit:
                 break
-    return {"chats": items, "count": len(items), "limit": limit, "query": query}
+    return {
+        "chats": items,
+        "count": len(items),
+        "limit": limit,
+        "query": query,
+        "excluded": "broadcast channels",
+    }
 
 
 async def get_chat(chat_id: str) -> dict[str, Any]:
@@ -286,6 +345,8 @@ async def read_messages(
     if before_message_id is not None and before_message_id < 1:
         raise ValueError("before_message_id must be a positive integer")
     messages: list[dict[str, Any]] = []
+    next_before: int | None = None
+    omitted = 0
     async with telegram_client() as client:
         entity, dialog = await _resolve_chat(client, chat_id)
         async for message in client.iter_messages(
@@ -293,15 +354,22 @@ async def read_messages(
             limit=limit,
             offset_id=before_message_id or 0,
         ):
+            next_before = message.id
+            if _self_destructs(message):
+                omitted += 1
+                continue
             messages.append(
                 await serialize_message(message, chat_id=dialog.id, chat_name=dialog.name)
             )
-    next_before = messages[-1]["message_id"] if messages else None
+        newest = max((item["message_id"] for item in messages), default=None)
+        marked_read = await _mark_read(client, entity, dialog, newest)
     return {
         "chat": {"chat_id": str(dialog.id), "name": dialog.name},
         "messages": messages,
         "order": "newest_first",
         "next_before_message_id": next_before,
+        "omitted_self_destructing": omitted,
+        "marked_read": marked_read,
     }
 
 
@@ -313,20 +381,34 @@ async def search_messages(
     if not query:
         raise ValueError("query cannot be empty")
     messages: list[dict[str, Any]] = []
+    omitted = 0
     async with telegram_client() as client:
         entity = None
         dialog = None
         if chat_id is not None:
             entity, dialog = await _resolve_chat(client, chat_id)
-        async for message in client.iter_messages(entity, search=query, limit=limit):
+        async for message in client.iter_messages(
+            entity, search=query, limit=limit * SEARCH_SCAN_FACTOR
+        ):
+            if len(messages) >= limit:
+                break
+            if _self_destructs(message):
+                omitted += 1
+                continue
             current_chat_id = dialog.id if dialog is not None else getattr(message, "chat_id", None)
             current_chat_name = dialog.name if dialog is not None else None
             if dialog is None:
                 try:
                     current_chat = await message.get_chat()
-                    current_chat_name = _display_name(current_chat)
                 except Exception:
-                    current_chat_name = None
+                    current_chat = None
+                # A channel post whose channel cannot be identified is treated
+                # as a broadcast, so that channel content never slips through.
+                unidentified = current_chat is None and getattr(message, "is_channel", False)
+                if unidentified or _is_broadcast_channel(current_chat):
+                    omitted += 1
+                    continue
+                current_chat_name = _display_name(current_chat)
             messages.append(
                 await serialize_message(
                     message,
@@ -340,6 +422,7 @@ async def search_messages(
         "messages": messages,
         "count": len(messages),
         "order": "newest_first",
+        "omitted": omitted,
     }
 
 
@@ -356,6 +439,11 @@ async def get_message_context(
         target = await client.get_messages(entity, ids=message_id)
         if target is None:
             raise ValueError(f"Message {message_id} was not found in chat {dialog.name!r}")
+        if _self_destructs(target):
+            raise ValueError(
+                f"Message {message_id} is set to self-destruct and is not available "
+                "through this server."
+            )
 
         older_raw = [
             message
@@ -371,13 +459,18 @@ async def get_message_context(
             )
         ]
         ordered = list(reversed(older_raw)) + [target] + newer_raw
+        visible = [message for message in ordered if not _self_destructs(message)]
         messages = [
             await serialize_message(message, chat_id=dialog.id, chat_name=dialog.name)
-            for message in ordered
+            for message in visible
         ]
+        newest = max(message.id for message in visible)
+        marked_read = await _mark_read(client, entity, dialog, newest)
     return {
         "chat": {"chat_id": str(dialog.id), "name": dialog.name},
         "target_message_id": message_id,
         "messages": messages,
         "order": "oldest_first",
+        "omitted_self_destructing": len(ordered) - len(visible),
+        "marked_read": marked_read,
     }

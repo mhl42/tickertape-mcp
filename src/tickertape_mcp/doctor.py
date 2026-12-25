@@ -13,7 +13,7 @@ async def _doctor() -> None:
     username = f" (@{account['username']})" if account.get("username") else ""
     print(f"Telegram authorization: OK — {account['name']}{username}")
     print(f"Scope: {status['scope']}")
-    print("MCP tools: read-only; no message writes or attachment downloads")
+    print("MCP tools: no message writes or attachment downloads; reading a chat marks it read")
 
 
 def main() -> int:

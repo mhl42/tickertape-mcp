@@ -11,13 +11,13 @@ cd "${project_dir}"
 UV_CACHE_DIR="${cache_dir}" uv sync --no-editable --extra dev --python 3.12
 PYINSTALLER_CONFIG_DIR="${pyinstaller_cache_dir}" \
   UV_CACHE_DIR="${cache_dir}" \
-  uv run pyinstaller --clean --noconfirm telegram-mcp.spec
-codesign --force --sign - dist/telegram-mcp
+  uv run pyinstaller --clean --noconfirm tickertape-mcp.spec
+codesign --force --sign - dist/tickertape-mcp
 
-dist/telegram-mcp --version
+dist/tickertape-mcp --version
 mkdir -p release
-archive="release/telegram-mcp-macos-${architecture}.zip"
-ditto -c -k --sequesterRsrc dist/telegram-mcp "${archive}"
+archive="release/tickertape-mcp-macos-${architecture}.zip"
+ditto -c -k --sequesterRsrc dist/tickertape-mcp "${archive}"
 
-echo "Built ${project_dir}/dist/telegram-mcp"
+echo "Built ${project_dir}/dist/tickertape-mcp"
 echo "Archived ${project_dir}/${archive}"
