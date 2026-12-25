@@ -43,7 +43,7 @@ token. The server stores nothing.
 
 | Secret | What it grants | Where it lives |
 |---|---|---|
-| Telegram session | **Full control of the account**: reading, sending, deleting, changing settings | macOS Keychain locally; the host's secret store and the server's memory when hosted |
+| Telegram session | **Full control of the account**: reading, sending, deleting, changing settings | The system credential store locally (macOS Keychain, Windows Credential Manager, or a Linux Secret Service keyring); the host's secret store and the server's memory when hosted |
 | Telegram API hash | Identifies your API application to Telegram | Same as the session |
 | Access token (`TICKERTAPE_AUTH_TOKEN`) | Everything the tools can read. It also approves OAuth sign-ins and is the root of the OAuth signing key | The host's secret store, and each client configured with it |
 | OAuth access and refresh tokens | Everything the tools can read, until they expire | The MCP client that signed in |
@@ -108,10 +108,30 @@ chat the account can.
 
 - The server is a child process of the MCP client and speaks STDIO only. It
   opens no network listener.
-- Credentials are stored in macOS Keychain under
-  `io.github.stbeyer.tickertape-mcp` and are never written to a file.
-- Any program that can run as your user and is allowed to read that Keychain
-  item can obtain the session.
+- Credentials are stored under `io.github.stbeyer.tickertape-mcp` in the
+  system's credential store, which encrypts them on disk. Tickertape never
+  writes them to a file itself.
+- The stores protect the session from other users and from someone who copies
+  the disk. They differ in how far they protect it from other programs:
+
+  | System | Store | Programs running as your user |
+  |---|---|---|
+  | macOS | Keychain | Can read the item if you allow them to; macOS asks for programs that did not create it |
+  | Windows | Credential Manager | Can read it without a prompt while you are signed in |
+  | Linux | Secret Service keyring | Can generally read it without a prompt while the keyring is unlocked |
+
+  On Windows and Linux, treat any malicious program running as your user as
+  able to take over the Telegram account.
+- On Windows the credential is stored for this computer only and does not roam
+  with a domain profile.
+- A GNOME Keyring with an empty password is not encrypted. This can happen when
+  automatic login is set up.
+- Plaintext and file-based backends of the `keyring` library are never picked
+  automatically, even when installed. If there is no system store, setup stops.
+  A backend you choose yourself, through `PYTHON_KEYRING_BACKEND` or
+  `keyringrc.cfg`, is used as configured.
+- Credentials passed as `TELEGRAM_*` environment variables bypass the store.
+  They are only as safe as the place they are set from.
 
 ## Hosted mode
 

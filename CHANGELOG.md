@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Support Windows and Linux as local installations. Credentials are stored in
+  Windows Credential Manager, or on Linux in a Secret Service keyring such as
+  GNOME Keyring. macOS keeps using Keychain, with the same entries.
+- Never fall back to a plaintext or file-based `keyring` backend automatically.
+- Check that the credential store works before `setup` logs in to Telegram.
+
 ## 0.3.0
 
 - Rename the project to Tickertape. The command and package are now

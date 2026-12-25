@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "tickertape-mcp"
 version = "0.3.0"
-description = "Unofficial read-only MCP server for a Telegram user account, local on macOS or self-hosted"
+description = "Unofficial read-only MCP server for a Telegram user account, local or self-hosted"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -17,6 +17,7 @@ classifiers = [
   "Environment :: Console",
   "Intended Audience :: End Users/Desktop",
   "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
   "Operating System :: POSIX :: Linux",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",

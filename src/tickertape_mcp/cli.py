@@ -36,13 +36,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command")
     setup = subparsers.add_parser(
-        "setup", help="authorize Telegram and store the session in Keychain"
+        "setup", help="authorize Telegram and store the session in the system credential store"
     )
     setup.add_argument(
         "--export-env",
         action="store_true",
         help="create a separate session for a hosted server and print it as "
-        "environment variables instead of storing it in Keychain",
+        "environment variables instead of storing it",
     )
     serve = subparsers.add_parser("serve", help="run the MCP server (STDIO by default)")
     serve.add_argument(
