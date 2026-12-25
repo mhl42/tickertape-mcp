@@ -40,9 +40,9 @@ dev = [
 ]
 
 [project.urls]
-Repository = "https://github.com/stbeyer/telegram-mcp"
-Issues = "https://github.com/stbeyer/telegram-mcp/issues"
-Changelog = "https://github.com/stbeyer/telegram-mcp/blob/main/CHANGELOG.md"
+Repository = "https://github.com/stbeyer/tickertape-mcp"
+Issues = "https://github.com/stbeyer/tickertape-mcp/issues"
+Changelog = "https://github.com/stbeyer/tickertape-mcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
 tickertape-mcp = "tickertape_mcp.cli:main"

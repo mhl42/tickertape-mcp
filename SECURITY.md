@@ -23,7 +23,7 @@ Read it before hosting the server anywhere.
 ## Reporting a vulnerability
 
 Please report vulnerabilities privately through
-[GitHub security advisories](https://github.com/stbeyer/telegram-mcp/security/advisories/new)
+[GitHub security advisories](https://github.com/stbeyer/tickertape-mcp/security/advisories/new)
 rather than a public issue. Include the version, the mode (local or hosted),
 and steps to reproduce. Never include a real session, API hash, or access token
 in a report.
