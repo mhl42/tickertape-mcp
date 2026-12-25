@@ -340,7 +340,7 @@ known limitations. Read it before hosting this anywhere. In short:
 - **The session is the account.** The tools are read-only, but Telegram
   authorizes the stored session as you, with no narrower scope. Anyone who
   steals it could act as your account. Locally it lives in your system's credential
-  store under `io.github.stbeyer.tickertape-mcp`; hosted, it lives in your host's secret store
+  store under `io.github.mhl42.tickertape-mcp`; hosted, it lives in your host's secret store
   and the host can read it, so choose a host you trust with the whole account.
 - **The access token guards the hosted endpoint.** Anyone who obtains it can
   read everything the tools expose. Generate it randomly, and keep it out of
@@ -363,9 +363,9 @@ known limitations. Read it before hosting this anywhere. In short:
   data elsewhere.
 
 Local installations made under the project's earlier names
-(`io.github.stbeyer.telegram-mcp` and `com.openai.codex.telegram-mcp` in
-Keychain) are detected and migrated automatically without another Telegram
-login.
+(`io.github.stbeyer.tickertape-mcp`, `io.github.stbeyer.telegram-mcp`, and
+`com.openai.codex.telegram-mcp` in Keychain) are detected and migrated
+automatically without another Telegram login.
 
 ## Telegram terms
 

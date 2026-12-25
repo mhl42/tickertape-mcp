@@ -108,7 +108,7 @@ chat the account can.
 
 - The server is a child process of the MCP client and speaks STDIO only. It
   opens no network listener.
-- Credentials are stored under `io.github.stbeyer.tickertape-mcp` in the
+- Credentials are stored under `io.github.mhl42.tickertape-mcp` in the
   system's credential store, which encrypts them on disk. Tickertape never
   writes them to a file itself.
 - The stores protect the session from other users and from someone who copies

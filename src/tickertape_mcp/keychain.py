@@ -24,9 +24,10 @@ from keyring.backend import KeyringBackend
 from keyring.errors import KeyringError, NoKeyringError
 
 
-SERVICE_NAME = "io.github.stbeyer.tickertape-mcp"
-# Names used by earlier releases. Credentials found there are copied over.
+SERVICE_NAME = "io.github.mhl42.tickertape-mcp"
+# Names used by earlier versions. Credentials found there are copied over.
 LEGACY_SERVICE_NAMES = (
+    "io.github.stbeyer.tickertape-mcp",
     "io.github.stbeyer.telegram-mcp",
     "com.openai.codex.telegram-mcp",
 )

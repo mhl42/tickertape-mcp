@@ -46,8 +46,9 @@ def use_store(monkeypatch, store) -> None:
     monkeypatch.setattr(keychain, "_store", lambda: store)
 
 
-def test_get_secret_migrates_legacy_keychain_item(monkeypatch) -> None:
-    store = FakeStore({(keychain.LEGACY_SERVICE_NAMES[0], "session"): "legacy-session"})
+@pytest.mark.parametrize("legacy_service", keychain.LEGACY_SERVICE_NAMES)
+def test_get_secret_migrates_legacy_keychain_item(monkeypatch, legacy_service) -> None:
+    store = FakeStore({(legacy_service, "session"): "legacy-session"})
     use_store(monkeypatch, store)
     assert keychain.get_secret("session") == "legacy-session"
     assert store.items[keychain.SERVICE_NAME, "session"] == "legacy-session"

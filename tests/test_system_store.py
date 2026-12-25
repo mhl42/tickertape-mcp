@@ -32,7 +32,7 @@ SESSION = "1" + "A" * 352
 
 @pytest.fixture
 def service(monkeypatch):
-    name = f"io.github.stbeyer.tickertape-mcp.test-{secrets.token_hex(4)}"
+    name = f"io.github.mhl42.tickertape-mcp.test-{secrets.token_hex(4)}"
     legacy = f"{name}.legacy"
     monkeypatch.setattr(keychain, "SERVICE_NAME", name)
     monkeypatch.setattr(keychain, "LEGACY_SERVICE_NAMES", (legacy,))
