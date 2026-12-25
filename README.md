@@ -64,6 +64,9 @@ You need your own Telegram API application. Create one at
 note its API ID and API hash. Keep the API hash private; this project does not
 ship one.
 
+Also read [Telegram terms](#telegram-terms) first: Telegram restricts using its
+data with AI, and that may cover what this server does.
+
 Never paste the API hash, a login code, your 2FA password, or a session into an
 AI chat. Setup asks for them in your terminal only.
 
@@ -87,7 +90,7 @@ The macOS executable is self-contained: no Python, `uv`, virtual environment, or
 source code is needed. Release builds are for Apple Silicon.
 
 1. Download the latest `tickertape-mcp-macos-*.zip` from
-   [GitHub Releases](https://github.com/stbeyer/tickertape-mcp/releases).
+   [GitHub Releases](https://github.com/mhl42/tickertape-mcp/releases).
 2. Extract `tickertape-mcp` and place it somewhere stable, such as
    `~/.local/bin/tickertape-mcp`.
 
@@ -150,10 +153,13 @@ a local binary. For those, run your own copy of the server in a container on a
 host that gives you an HTTPS URL. The server holds one Telegram session and one
 access token, both yours.
 
+The steps below work on any container host. If you have no preference, follow
+[Deploy on Fly.io](#deploy-on-flyio) instead of steps 1 to 4.
+
 ### 1. Build the image
 
 ```bash
-git clone https://github.com/stbeyer/tickertape-mcp.git
+git clone https://github.com/mhl42/tickertape-mcp.git
 cd tickertape-mcp
 docker build -t tickertape-mcp .
 ```
@@ -210,6 +216,71 @@ docker run --rm -p 8000:8000 \
   tickertape-mcp
 curl http://localhost:8000/healthz
 ```
+
+### Deploy on Fly.io
+
+[Fly.io](https://fly.io) runs the container on a small virtual machine and gives
+it an HTTPS address. The included [`fly.toml`](fly.toml) configures one
+always-on machine with 256 MB of memory, which is billed while it runs; see
+[Fly.io's pricing](https://fly.io/pricing/). These steps were checked
+against Fly.io's documentation and CLI, but have not been run on Fly.io yet.
+
+You need the [Fly CLI](https://fly.io/docs/flyctl/install/), a Fly.io account
+(`fly auth signup`), Git, and [uv](https://docs.astral.sh/uv/). You do not need
+Docker, because Fly.io can build the image.
+
+1. Create the app without deploying it. Choose your own `<name>`; the address
+   becomes `https://<name>.fly.dev`.
+
+   ```bash
+   git clone https://github.com/mhl42/tickertape-mcp.git
+   cd tickertape-mcp
+   fly launch --copy-config --no-deploy --ha=false --auto-stop=off --name <name>
+   ```
+
+2. Create a separate Telegram session on your own machine:
+
+   ```bash
+   uv run tickertape-mcp setup --export-env
+   ```
+
+3. Put the values in a file named `hosted.env` in the clone. Git ignores
+   `*.env` files, and they are not copied into the image.
+
+   ```text
+   TELEGRAM_API_ID=<from setup>
+   TELEGRAM_API_HASH=<from setup>
+   TELEGRAM_SESSION=<from setup>
+   TICKERTAPE_AUTH_TOKEN=<output of: openssl rand -hex 32>
+   TICKERTAPE_PUBLIC_URL=https://<name>.fly.dev
+   ```
+
+   Leave out the last line if none of your clients needs OAuth sign-in. Keep a
+   copy of the access token in your password manager: your clients need it.
+
+4. Store the values as secrets, delete the file, and deploy:
+
+   ```bash
+   fly secrets import --stage < hosted.env
+   rm hosted.env
+   fly deploy --ha=false
+   ```
+
+5. Check that the server answers, then [connect your clients](#5-connect-your-clients)
+   to `https://<name>.fly.dev/mcp`:
+
+   ```bash
+   curl https://<name>.fly.dev/healthz
+   ```
+
+**Keep the app at one machine.** Without `--ha=false`, Fly.io can create a second
+one, and two machines would use the same Telegram session at once, which
+Telegram can invalidate. Do not scale the app up.
+
+To change the access token later, run
+`fly secrets set TICKERTAPE_AUTH_TOKEN=<new token>`, which restarts the machine.
+If the server runs out of memory, raise `memory` in `fly.toml` to `512mb` and
+run `fly deploy --ha=false` again.
 
 ### 5. Connect your clients
 
@@ -303,6 +374,12 @@ subject to the [Telegram API Terms of Service](https://core.telegram.org/api/ter
 Telegram monitors accounts that log in through unofficial API clients and may
 limit or ban accounts that break its terms, so use your own API application and
 keep usage modest. This project is not affiliated with or endorsed by Telegram.
+
+**AI use may not be allowed.** Section 1.5 of those terms prohibits using data
+obtained from Telegram for the "development, enhancement or deployment of
+artificial intelligence". Giving an AI assistant access to your chats may fall
+under that, and nothing in this project changes it. Read the terms and decide
+for yourself before you connect an account. This note is not legal advice.
 
 ## Commands
 
