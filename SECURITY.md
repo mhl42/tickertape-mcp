@@ -109,7 +109,7 @@ chat the account can.
 - The server is a child process of the MCP client and speaks STDIO only. It
   opens no network listener.
 - Credentials are stored in macOS Keychain under
-  `io.github.stbeyer.tickertape-mcp` and are never written to a file.
+  `io.github.mhl42.tickertape-mcp` and are never written to a file.
 - Any program that can run as your user and is allowed to read that Keychain
   item can obtain the session.
 

@@ -26,11 +26,12 @@ def test_load_credentials_parses_api_id(monkeypatch) -> None:
     assert result.session == "session"
 
 
-def test_get_secret_migrates_legacy_keychain_item(monkeypatch) -> None:
+@pytest.mark.parametrize("legacy_service", keychain.LEGACY_SERVICE_NAMES)
+def test_get_secret_migrates_legacy_keychain_item(monkeypatch, legacy_service) -> None:
     stored: list[tuple[str, str, str]] = []
 
     def fake_get(service: str, name: str) -> str | None:
-        if service == keychain.LEGACY_SERVICE_NAMES[0] and name == "session":
+        if service == legacy_service and name == "session":
             return "legacy-session"
         return None
 
