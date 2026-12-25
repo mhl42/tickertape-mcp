@@ -90,9 +90,6 @@ a local binary. For those, run your own copy of the server in a container on a
 host that gives you an HTTPS URL. The server holds one Telegram session and one
 access token, both yours.
 
-The steps below work on any container host. If you have no preference, use
-the Fly.io walkthrough that follows them: it is the shortest path.
-
 ### 1. Build the image
 
 ```bash
@@ -153,73 +150,6 @@ docker run --rm -p 8000:8000 \
   telegram-mcp
 curl http://localhost:8000/healthz
 ```
-
-### Deploy on Fly.io
-
-[Fly.io](https://fly.io) runs the container on a small virtual machine, gives it
-an HTTPS address, and stores the secrets encrypted. The repository includes a
-[`fly.toml`](fly.toml) for it. At Fly.io's published prices the machine it
-configures (shared CPU, 256 MB) costs about $2 a month running continuously,
-which is inside the monthly usage Fly.io currently includes for a personal
-account with a card on file. Check their pricing page before relying on that.
-
-You need the [Fly CLI](https://fly.io/docs/flyctl/install/) and a Fly.io
-account (`fly auth signup`). Docker is not required: Fly.io builds the image.
-
-1. Create the app without deploying it. Pick your own name; it becomes the
-   address `https://<name>.fly.dev`.
-
-   ```bash
-   git clone https://github.com/stbeyer/telegram-mcp.git
-   cd telegram-mcp
-   fly launch --copy-config --no-deploy --ha=false --name <name>
-   ```
-
-2. Create the Telegram session on your own machine, as in step 2 above. With
-   [uv](https://docs.astral.sh/uv/) installed, this works from the clone:
-
-   ```bash
-   uv run telegram-mcp setup --export-env
-   ```
-
-3. Put the values in a file named `hosted.env` in the clone. Git ignores
-   `*.env` files and the image build does not include them.
-
-   ```
-   TELEGRAM_API_ID=<from setup>
-   TELEGRAM_API_HASH=<from setup>
-   TELEGRAM_SESSION=<from setup>
-   TELEGRAM_MCP_AUTH_TOKEN=<output of: openssl rand -hex 32>
-   TELEGRAM_MCP_PUBLIC_URL=https://<name>.fly.dev
-   ```
-
-   Leave out the last line if none of your clients needs OAuth sign-in.
-
-4. Store them as secrets, delete the file, and deploy:
-
-   ```bash
-   fly secrets import < hosted.env
-   rm hosted.env
-   fly deploy --ha=false
-   ```
-
-5. Check that it answers, then connect your clients to
-   `https://<name>.fly.dev/mcp`:
-
-   ```bash
-   curl https://<name>.fly.dev/healthz
-   ```
-
-Keep it at **one machine**. `--ha=false` stops Fly.io from creating a second
-one, and you should not scale the app up: two machines would use the same
-Telegram session at once, which Telegram can invalidate. The included
-configuration keeps the machine running rather than stopping it when idle, so
-the first request after a quiet period is not slow. If the machine runs out of
-memory, raise `memory` in `fly.toml` to `512mb` and deploy again.
-
-To change a secret later, such as a new access token, run
-`fly secrets set TELEGRAM_MCP_AUTH_TOKEN=<new token>`; Fly.io restarts the
-machine with it.
 
 ### 5. Connect your clients
 

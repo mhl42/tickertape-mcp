@@ -13,7 +13,6 @@
 - Add `telegram-mcp setup --export-env` to create a separate session for a
   hosted server.
 - Add a Dockerfile that runs the server as a non-root user.
-- Add a `fly.toml` and a Fly.io deployment walkthrough.
 - Release under the MIT license.
 
 ## 0.2.0
