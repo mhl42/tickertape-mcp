@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from starlette.testclient import TestClient
 
-from telegram_mcp import http_server, oauth
+from tickertape_mcp import http_server, oauth
 
 
 TOKEN = "t" * http_server.MIN_TOKEN_LENGTH
@@ -150,7 +150,7 @@ def test_full_sign_in_flow_grants_access(client) -> None:
     assert tokens["expires_in"] == oauth.ACCESS_TOKEN_TTL
     response = call_mcp(client, tokens["access_token"])
     assert response.status_code == 200
-    assert response.json()["result"]["serverInfo"]["name"] == "Telegram"
+    assert response.json()["result"]["serverInfo"]["name"] == "Tickertape"
 
 
 def test_approval_page_escapes_client_name_and_shows_redirect(client) -> None:

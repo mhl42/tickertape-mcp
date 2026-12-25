@@ -1,9 +1,14 @@
-# Telegram MCP
+# Tickertape
 
-A read-only [Model Context Protocol](https://modelcontextprotocol.io/) server
-for one Telegram user account. It lets MCP clients such as Claude, ChatGPT,
-Claude Code, and Cursor list, read, and search the cloud chats of your own
-account. It cannot send, edit, or delete anything.
+Tickertape is an **unofficial**, read-only
+[Model Context Protocol](https://modelcontextprotocol.io/) server for one
+Telegram user account. It uses the Telegram API and is not affiliated with or
+endorsed by Telegram. It lets MCP clients such as Claude, ChatGPT, Claude Code,
+and Cursor list, read, and search the chats of your own account. It cannot
+send, edit, or delete anything.
+
+The name comes from the ticker tape machine, a telegraph receiver that prints
+what arrives and cannot send.
 
 It runs in two ways:
 
@@ -16,24 +21,41 @@ Both modes are for a single user: you run your own copy for your own account.
 
 ## Capabilities
 
-- List private chats, groups, channels, archived chats, and Saved Messages
-- Read and paginate complete cloud message history without marking messages read
+- List private chats, groups, archived chats, and Saved Messages
+- Read and paginate cloud message history
 - Search globally or within one chat
 - Read a message with its surrounding conversation context
 - Return sender, reply, topic, reaction, edit, view, caption, and attachment metadata
 
-The server does **not** send, edit, delete, forward, react to, or mark messages
-as read. It does not download attachment contents. Existing Secret Chats are
+The server does **not** send, edit, delete, forward, or react to messages, and
+it does not download attachment contents. Existing Secret Chats are
 device-specific and are not available to a newly authorized Telegram client.
+
+Three rules follow from Telegram's API terms:
+
+- **Reading marks messages as read.** When a client reads a chat, the messages
+  it receives are marked read in Telegram, exactly as if you had opened the
+  chat in a Telegram app: your unread counter clears and the sender sees the
+  read receipt. Listing chats and searching do not mark anything.
+- **Broadcast channels are not available.** They are not listed, cannot be
+  opened, and their posts are left out of search results. Groups and
+  supergroups are unaffected.
+- **Self-destructing messages are not returned.** Messages with an auto-delete
+  timer and self-destructing media are skipped, so no copy outlives them in
+  your AI client. A chat with auto-delete switched on is therefore mostly
+  invisible to the tools.
 
 | Tool | Purpose |
 |---|---|
 | `telegram_account_status` | Verify authorization and show the account |
 | `telegram_list_chats` | List chats, optionally filtered by name or username |
 | `telegram_get_chat` | Get metadata for one chat |
-| `telegram_read_messages` | Read messages from one chat, newest first, with paging |
+| `telegram_read_messages` | Read messages from one chat, newest first, with paging. Marks them read |
 | `telegram_search_messages` | Search message text globally or in one chat |
-| `telegram_get_message_context` | Read one message with the messages around it |
+| `telegram_get_message_context` | Read one message with the messages around it. Marks them read |
+
+The two tools that mark messages read are not declared read-only to the client,
+so some clients ask for confirmation before each use.
 
 ## Before you start
 
@@ -50,20 +72,20 @@ AI chat. Setup asks for them in your terminal only.
 The macOS executable is self-contained: no Python, `uv`, virtual environment, or
 source code is needed. Release builds are for Apple Silicon.
 
-1. Download the latest `telegram-mcp-macos-*.zip` from
+1. Download the latest `tickertape-mcp-macos-*.zip` from
    [GitHub Releases](https://github.com/stbeyer/telegram-mcp/releases).
-2. Extract `telegram-mcp` and place it somewhere stable, such as
-   `~/.local/bin/telegram-mcp`.
+2. Extract `tickertape-mcp` and place it somewhere stable, such as
+   `~/.local/bin/tickertape-mcp`.
 3. Authorize Telegram once:
 
    ```bash
-   telegram-mcp setup
+   tickertape-mcp setup
    ```
 
 4. Verify the connection:
 
    ```bash
-   telegram-mcp doctor
+   tickertape-mcp doctor
    ```
 
 Then point your MCP client to the binary and pass `serve` as its only argument:
@@ -71,15 +93,15 @@ Then point your MCP client to the binary and pass `serve` as its only argument:
 ```json
 {
   "mcpServers": {
-    "telegram": {
-      "command": "/Users/you/.local/bin/telegram-mcp",
+    "tickertape": {
+      "command": "/Users/you/.local/bin/tickertape-mcp",
       "args": ["serve"]
     }
   }
 }
 ```
 
-Run `telegram-mcp config` to print this snippet with the current executable's
+Run `tickertape-mcp config` to print this snippet with the current executable's
 absolute path. Each MCP client has its own place for server configuration, but
 the command and arguments are the same.
 
@@ -94,8 +116,8 @@ access token, both yours.
 
 ```bash
 git clone https://github.com/stbeyer/telegram-mcp.git
-cd telegram-mcp
-docker build -t telegram-mcp .
+cd tickertape-mcp
+docker build -t tickertape-mcp .
 ```
 
 ### 2. Create a separate Telegram session
@@ -103,10 +125,10 @@ docker build -t telegram-mcp .
 Run the login on your own machine, not on the host:
 
 ```bash
-docker run --rm -it telegram-mcp telegram-mcp setup --export-env
+docker run --rm -it tickertape-mcp tickertape-mcp setup --export-env
 ```
 
-If you have the macOS binary, version 0.3.0 or later, `telegram-mcp setup
+If you have the macOS binary, version 0.3.0 or later, `tickertape-mcp setup
 --export-env` does the same.
 
 This logs in and prints `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and
@@ -121,7 +143,7 @@ own entry under **Settings > Devices** in Telegram, where you can revoke it.
 openssl rand -hex 32
 ```
 
-This becomes `TELEGRAM_MCP_AUTH_TOKEN`. The server refuses to start in HTTP mode
+This becomes `TICKERTAPE_AUTH_TOKEN`. The server refuses to start in HTTP mode
 without it, or if it is shorter than 32 characters.
 
 ### 4. Deploy
@@ -134,8 +156,8 @@ in the image or a repository:
 | `TELEGRAM_API_ID` | Yes | Telegram API application ID |
 | `TELEGRAM_API_HASH` | Yes | Telegram API application hash |
 | `TELEGRAM_SESSION` | Yes | Session printed by `setup --export-env` |
-| `TELEGRAM_MCP_AUTH_TOKEN` | Yes | Access token that protects the endpoint |
-| `TELEGRAM_MCP_PUBLIC_URL` | For OAuth | Public origin, such as `https://telegram.example.com` |
+| `TICKERTAPE_AUTH_TOKEN` | Yes | Access token that protects the endpoint |
+| `TICKERTAPE_PUBLIC_URL` | For OAuth | Public origin, such as `https://telegram.example.com` |
 | `PORT` | No | Listening port, default `8000` |
 
 The container needs no disk or database. The host must terminate TLS and serve
@@ -146,8 +168,8 @@ To try it on your own machine first:
 ```bash
 docker run --rm -p 8000:8000 \
   -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e TELEGRAM_SESSION \
-  -e TELEGRAM_MCP_AUTH_TOKEN \
-  telegram-mcp
+  -e TICKERTAPE_AUTH_TOKEN \
+  tickertape-mcp
 curl http://localhost:8000/healthz
 ```
 
@@ -161,7 +183,7 @@ token as `Authorization: Bearer <token>`. This always works and needs no further
 configuration.
 
 **OAuth sign-in.** For clients that only support OAuth. Set
-`TELEGRAM_MCP_PUBLIC_URL` to the exact public origin of the server, with no path.
+`TICKERTAPE_PUBLIC_URL` to the exact public origin of the server, with no path.
 The client then registers itself and opens an approval page in your browser,
 where you paste the access token once. The page shows which client is asking
 and where you will be sent; approve only connections you started yourself.
@@ -169,7 +191,7 @@ and where you will be sent; approve only connections you started yourself.
 | Client | How to connect |
 |---|---|
 | claude.ai web, desktop, and mobile | Add a custom connector with the server URL. Choose **API key** and send it as **Authorization: Bearer**, or choose **OAuth**. |
-| ChatGPT | Add the server URL as a custom connector and choose **OAuth**. Requires `TELEGRAM_MCP_PUBLIC_URL`. |
+| ChatGPT | Add the server URL as a custom connector and choose **OAuth**. Requires `TICKERTAPE_PUBLIC_URL`. |
 | Claude Code | `claude mcp add --transport http telegram https://<your-host>/mcp --header "Authorization: Bearer <token>"` |
 | Other clients | Configure a Streamable HTTP server with the URL and either the header or OAuth. |
 
@@ -181,7 +203,7 @@ connect, please open an issue.
 
 ### Rotating and revoking
 
-- **Change `TELEGRAM_MCP_AUTH_TOKEN`** and restart to lock everyone out at once.
+- **Change `TICKERTAPE_AUTH_TOKEN`** and restart to lock everyone out at once.
   This invalidates the bearer token, every OAuth client registration, and every
   OAuth token. Reconnect each client afterwards.
 - **Revoke the Telegram session** under **Settings > Devices** to cut the server
@@ -197,7 +219,7 @@ connect, please open an issue.
 | `/.well-known/oauth-authorization-server` | Public, OAuth only | OAuth server metadata |
 | `/register`, `/authorize`, `/consent`, `/token` | Public, OAuth only | OAuth registration and sign-in |
 
-Without `TELEGRAM_MCP_PUBLIC_URL`, only the first two exist and every other
+Without `TICKERTAPE_PUBLIC_URL`, only the first two exist and every other
 request is rejected with `401`.
 
 ## Security model
@@ -209,7 +231,7 @@ known limitations. Read it before hosting this anywhere. In short:
 - **The session is the account.** The tools are read-only, but Telegram
   authorizes the stored session as you, with no narrower scope. Anyone who
   steals it could act as your account. Locally it lives in macOS Keychain under
-  `io.github.stbeyer.telegram-mcp`; hosted, it lives in your host's secret store
+  `io.github.stbeyer.tickertape-mcp`; hosted, it lives in your host's secret store
   and the host can read it, so choose a host you trust with the whole account.
 - **The access token guards the hosted endpoint.** Anyone who obtains it can
   read everything the tools expose. Generate it randomly, and keep it out of
@@ -231,8 +253,10 @@ known limitations. Read it before hosting this anywhere. In short:
   enforcement. Be careful when the same client also has tools that can send
   data elsewhere.
 
-Older local installations using `com.openai.codex.telegram-mcp` are detected and
-migrated automatically without requiring another Telegram login.
+Local installations made under the project's earlier names
+(`io.github.stbeyer.telegram-mcp` and `com.openai.codex.telegram-mcp` in
+Keychain) are detected and migrated automatically without another Telegram
+login.
 
 ## Telegram terms
 
@@ -245,12 +269,12 @@ keep usage modest. This project is not affiliated with or endorsed by Telegram.
 ## Commands
 
 ```text
-telegram-mcp setup               Authorize Telegram and store the session in Keychain
-telegram-mcp setup --export-env  Create a separate session and print it for a hosted server
-telegram-mcp serve               Run the STDIO MCP server
-telegram-mcp serve --http        Run the authenticated HTTP MCP server (--host, --port)
-telegram-mcp doctor              Verify credentials and Telegram authorization
-telegram-mcp config              Print a generic STDIO client configuration snippet
+tickertape-mcp setup               Authorize Telegram and store the session in Keychain
+tickertape-mcp setup --export-env  Create a separate session and print it for a hosted server
+tickertape-mcp serve               Run the STDIO MCP server
+tickertape-mcp serve --http        Run the authenticated HTTP MCP server (--host, --port)
+tickertape-mcp doctor              Verify credentials and Telegram authorization
+tickertape-mcp config              Print a generic STDIO client configuration snippet
 ```
 
 ## Development
@@ -265,7 +289,7 @@ uv sync --no-editable --extra dev
 Run the HTTP server from source:
 
 ```bash
-TELEGRAM_MCP_AUTH_TOKEN=$(openssl rand -hex 32) .venv/bin/telegram-mcp serve --http
+TICKERTAPE_AUTH_TOKEN=$(openssl rand -hex 32) .venv/bin/tickertape-mcp serve --http
 ```
 
 Build the standalone macOS executable on a Mac:
@@ -274,7 +298,7 @@ Build the standalone macOS executable on a Mac:
 scripts/build-macos.sh
 ```
 
-The build writes the executable to `dist/telegram-mcp` and a distributable zip
+The build writes the executable to `dist/tickertape-mcp` and a distributable zip
 to `release/`.
 
 | Module | Responsibility |

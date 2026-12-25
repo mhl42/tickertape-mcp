@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from starlette.testclient import TestClient
 
-from telegram_mcp import cli, http_server
+from tickertape_mcp import cli, http_server
 
 
 TOKEN = "t" * http_server.MIN_TOKEN_LENGTH
@@ -46,13 +46,13 @@ def test_load_token_returns_stripped_value(monkeypatch) -> None:
 
 def test_serve_http_exits_without_a_token(monkeypatch, capsys) -> None:
     monkeypatch.delenv(http_server.TOKEN_ENV, raising=False)
-    monkeypatch.setattr("sys.argv", ["telegram-mcp", "serve", "--http"])
+    monkeypatch.setattr("sys.argv", ["tickertape-mcp", "serve", "--http"])
     assert cli.main() == 2
     assert http_server.TOKEN_ENV in capsys.readouterr().out
 
 
 def test_host_and_port_require_http(monkeypatch) -> None:
-    monkeypatch.setattr("sys.argv", ["telegram-mcp", "serve", "--port", "9000"])
+    monkeypatch.setattr("sys.argv", ["tickertape-mcp", "serve", "--port", "9000"])
     with pytest.raises(SystemExit):
         cli.main()
 
@@ -90,7 +90,7 @@ def test_authorized_client_can_initialize_and_list_tools(client) -> None:
     headers = {**MCP_HEADERS, "Authorization": f"Bearer {TOKEN}"}
     initialized = client.post("/mcp", json=INITIALIZE, headers=headers)
     assert initialized.status_code == 200
-    assert initialized.json()["result"]["serverInfo"]["name"] == "Telegram"
+    assert initialized.json()["result"]["serverInfo"]["name"] == "Tickertape"
 
     listed = client.post(
         "/mcp",

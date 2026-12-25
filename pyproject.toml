@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "telegram-mcp"
+name = "tickertape-mcp"
 version = "0.3.0"
-description = "Read-only Telegram user-account MCP server, local on macOS or self-hosted"
+description = "Unofficial read-only MCP server for a Telegram user account, local on macOS or self-hosted"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -45,10 +45,10 @@ Issues = "https://github.com/stbeyer/telegram-mcp/issues"
 Changelog = "https://github.com/stbeyer/telegram-mcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
-telegram-mcp = "telegram_mcp.cli:main"
+tickertape-mcp = "tickertape_mcp.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/telegram_mcp"]
+packages = ["src/tickertape_mcp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

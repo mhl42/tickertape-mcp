@@ -1,6 +1,6 @@
 # Security model
 
-Telegram MCP holds a credential that grants full control of a Telegram account
+Tickertape holds a credential that grants full control of a Telegram account
 and exposes a read-only view of that account to AI clients. This document says
 what the project protects, what it leaves to you, and where its limits are.
 Read it before hosting the server anywhere.
@@ -32,7 +32,8 @@ in a report.
 
 One running server serves one Telegram account for one person, its owner. The
 account is fixed by the credentials the server was started with; no request can
-change it or add another. The server exposes six tools that only read. Locally
+change it or add another. The server exposes six tools that read; the only
+thing they change in Telegram is the read state of the messages they return. Locally
 it is a child process of the MCP client. Hosted, it is an HTTP endpoint where
 every request must prove it comes from the owner, either with a shared access
 token or with an OAuth token that the owner approved using that same access
@@ -44,7 +45,7 @@ token. The server stores nothing.
 |---|---|---|
 | Telegram session | **Full control of the account**: reading, sending, deleting, changing settings | macOS Keychain locally; the host's secret store and the server's memory when hosted |
 | Telegram API hash | Identifies your API application to Telegram | Same as the session |
-| Access token (`TELEGRAM_MCP_AUTH_TOKEN`) | Everything the tools can read. It also approves OAuth sign-ins and is the root of the OAuth signing key | The host's secret store, and each client configured with it |
+| Access token (`TICKERTAPE_AUTH_TOKEN`) | Everything the tools can read. It also approves OAuth sign-ins and is the root of the OAuth signing key | The host's secret store, and each client configured with it |
 | OAuth access and refresh tokens | Everything the tools can read, until they expire | The MCP client that signed in |
 
 Telegram has no read-only session scope. The read-only guarantee comes from
@@ -68,9 +69,18 @@ messages as well as your own.
 ## What the project enforces
 
 - **Read-only tool surface.** The tools call only Telegram methods that list
-  dialogs, fetch messages, and look up the account, chats, and senders. No tool
-  sends, edits, deletes, forwards, reacts, marks as read, or downloads
-  attachment contents.
+  dialogs, fetch messages, look up the account, chats, and senders, and mark
+  messages as read. No tool sends, edits, deletes, forwards, reacts, or
+  downloads attachment contents.
+- **Reading is visible.** Messages returned by the two reading tools are marked
+  read in Telegram, as they would be in any Telegram app, so the sender sees a
+  read receipt. Those tools are not declared read-only to the client. Listing
+  and searching mark nothing.
+- **No broadcast channels.** Channels are not listed, cannot be opened, and are
+  left out of search results.
+- **No self-destructing content.** Messages with an auto-delete timer and
+  self-destructing media are never returned, so the server does not create a
+  copy that outlives them.
 - **Bounded reads.** One call returns at most 100 messages or chats, and at
   most 50 messages on each side of a context lookup.
 - **Credentials never travel through tools.** No tool accepts or returns the
@@ -99,7 +109,7 @@ chat the account can.
 - The server is a child process of the MCP client and speaks STDIO only. It
   opens no network listener.
 - Credentials are stored in macOS Keychain under
-  `io.github.stbeyer.telegram-mcp` and are never written to a file.
+  `io.github.stbeyer.tickertape-mcp` and are never written to a file.
 - Any program that can run as your user and is allowed to read that Keychain
   item can obtain the session.
 
@@ -130,7 +140,7 @@ chat the account can.
 ## OAuth sign-in
 
 OAuth exists so that clients which cannot send a header can still connect. It
-is enabled only when `TELEGRAM_MCP_PUBLIC_URL` is set, and the bearer header
+is enabled only when `TICKERTAPE_PUBLIC_URL` is set, and the bearer header
 keeps working beside it.
 
 ### How it works
@@ -209,7 +219,7 @@ the access token must not be.
 Whoever operates the host can read every hosted person's session, which is full
 control of that person's Telegram account, not just read access. Offer this
 only to people who accept that, and accept it yourself before using someone
-else's host. Have each person run `telegram-mcp setup --export-env` themselves
+else's host. Have each person run `tickertape-mcp setup --export-env` themselves
 so that login codes and 2FA passwords never pass through the operator. Someone
 who does not want to extend that trust should run their own copy.
 
@@ -236,8 +246,8 @@ them, and think about which other tools share a conversation with this one.
   repository, or a URL.
 - Serve only over HTTPS.
 - Create a separate Telegram session for the hosted server with
-  `telegram-mcp setup --export-env`; do not copy the local one.
-- Set `TELEGRAM_MCP_PUBLIC_URL` only if a client needs OAuth. Leaving it unset
+  `tickertape-mcp setup --export-env`; do not copy the local one.
+- Set `TICKERTAPE_PUBLIC_URL` only if a client needs OAuth. Leaving it unset
   removes the public OAuth endpoints.
 - Enter the access token only on your own server's URL, and only for a sign-in
   you started.
@@ -250,7 +260,7 @@ them, and think about which other tools share a conversation with this one.
 
 1. **Session:** revoke it in Telegram under **Settings > Devices**, then run
    setup again. Assume the account was readable and writable in the meantime.
-2. **Access token or any OAuth token:** set a new `TELEGRAM_MCP_AUTH_TOKEN`,
+2. **Access token or any OAuth token:** set a new `TICKERTAPE_AUTH_TOKEN`,
    restart, and reconnect your clients. This invalidates everything issued
    under the old one.
 3. **API hash:** it cannot be rotated for an existing application. Stop using

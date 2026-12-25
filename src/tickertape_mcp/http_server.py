@@ -16,8 +16,8 @@ from typing import Any, Awaitable, Callable, MutableMapping
 from urllib.parse import urlparse
 
 
-TOKEN_ENV = "TELEGRAM_MCP_AUTH_TOKEN"
-PUBLIC_URL_ENV = "TELEGRAM_MCP_PUBLIC_URL"
+TOKEN_ENV = "TICKERTAPE_AUTH_TOKEN"
+PUBLIC_URL_ENV = "TICKERTAPE_PUBLIC_URL"
 MIN_TOKEN_LENGTH = 32
 HEALTH_PATH = "/healthz"
 MCP_PATH = "/mcp"
@@ -185,11 +185,11 @@ def main(host: str = DEFAULT_HOST, port: int | None = None) -> int:
         public_url = load_public_url()
         resolved_port = port if port is not None else default_port()
     except (TokenError, ValueError) as exc:
-        print(f"telegram-mcp: {exc}")
+        print(f"tickertape-mcp: {exc}")
         return 2
     if public_url is None:
-        print(f"telegram-mcp: bearer token only; set {PUBLIC_URL_ENV} to also enable OAuth sign-in")
+        print(f"tickertape-mcp: bearer token only; set {PUBLIC_URL_ENV} to also enable OAuth sign-in")
     else:
-        print(f"telegram-mcp: bearer token and OAuth sign-in enabled for {public_url}{MCP_PATH}")
+        print(f"tickertape-mcp: bearer token and OAuth sign-in enabled for {public_url}{MCP_PATH}")
     uvicorn.run(build_app(token, public_url), host=host, port=resolved_port, log_level="info")
     return 0

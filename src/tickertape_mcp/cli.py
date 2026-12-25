@@ -19,7 +19,7 @@ def executable_path() -> str:
 def print_client_config() -> None:
     config = {
         "mcpServers": {
-            "telegram": {
+            "tickertape": {
                 "command": executable_path(),
                 "args": ["serve"],
             }
@@ -30,8 +30,8 @@ def print_client_config() -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="telegram-mcp",
-        description="Read-only Telegram MCP server",
+        prog="tickertape-mcp",
+        description="Tickertape: an unofficial read-only MCP server for Telegram",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command")
@@ -48,8 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument(
         "--http",
         action="store_true",
-        help="serve Streamable HTTP at /mcp, protected by TELEGRAM_MCP_AUTH_TOKEN; "
-        "set TELEGRAM_MCP_PUBLIC_URL to also offer OAuth sign-in",
+        help="serve Streamable HTTP at /mcp, protected by TICKERTAPE_AUTH_TOKEN; "
+        "set TICKERTAPE_PUBLIC_URL to also offer OAuth sign-in",
     )
     serve.add_argument("--host", default=None, help="HTTP bind address (default: 127.0.0.1)")
     serve.add_argument("--port", type=int, default=None, help="HTTP port (default: $PORT or 8000)")

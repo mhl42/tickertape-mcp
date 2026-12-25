@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from telegram_mcp import keychain
+from tickertape_mcp import keychain
 
 
 @pytest.fixture(autouse=True)

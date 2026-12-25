@@ -1,4 +1,4 @@
-from telegram_mcp.cli import main
+from tickertape_mcp.cli import main
 
 
 raise SystemExit(main())

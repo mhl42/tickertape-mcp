@@ -51,7 +51,7 @@ def _prompt_api_credentials() -> tuple[int, str]:
 
 
 def _print_environment(*, api_id: int, api_hash: str, session: str) -> None:
-    print("\nStore these as secrets on the host that runs `telegram-mcp serve --http`.")
+    print("\nStore these as secrets on the host that runs `tickertape-mcp serve --http`.")
     print("The session grants full access to this Telegram account: do not paste")
     print("it into an AI chat, a repository, or a shared document.\n")
     print(f"{ENV_NAMES['api_id']}={api_id}")
@@ -61,7 +61,7 @@ def _print_environment(*, api_id: int, api_hash: str, session: str) -> None:
 
 
 async def _authorize(*, export_env: bool = False) -> None:
-    print("Telegram MCP setup")
+    print("Tickertape setup")
     if export_env:
         print("This creates a separate Telegram session for a hosted server.")
         print("Any session already stored in Keychain is left unchanged.")

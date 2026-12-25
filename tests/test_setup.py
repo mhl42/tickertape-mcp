@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from telegram_mcp import setup
+from tickertape_mcp import setup
 
 
 class FakeClient:

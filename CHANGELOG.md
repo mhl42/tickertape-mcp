@@ -2,15 +2,23 @@
 
 ## 0.3.0
 
-- Add a self-hosted mode: `telegram-mcp serve --http` serves the same read-only
+- Rename the project to Tickertape. The command and package are now
+  `tickertape-mcp`. Credentials stored in Keychain under the earlier name are
+  migrated automatically; MCP client configurations need the new command name.
+- Mark messages as read when a client reads them. `telegram_read_messages` and
+  `telegram_get_message_context` are no longer declared read-only to clients.
+- Stop serving broadcast channels: they are not listed, cannot be opened, and
+  are left out of search results.
+- Stop returning messages with an auto-delete timer and self-destructing media.
+- Add a self-hosted mode: `tickertape-mcp serve --http` serves the same read-only
   tools over Streamable HTTP for web, mobile, and other remote MCP clients.
 - Protect the HTTP endpoint with a bearer access token
-  (`TELEGRAM_MCP_AUTH_TOKEN`).
+  (`TICKERTAPE_AUTH_TOKEN`).
 - Add optional single-user OAuth sign-in for clients that cannot send a header
-  (`TELEGRAM_MCP_PUBLIC_URL`).
+  (`TICKERTAPE_PUBLIC_URL`).
 - Read Telegram credentials from `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and
   `TELEGRAM_SESSION` when set, for hosts without a keychain.
-- Add `telegram-mcp setup --export-env` to create a separate session for a
+- Add `tickertape-mcp setup --export-env` to create a separate session for a
   hosted server.
 - Add a Dockerfile that runs the server as a non-root user.
 - Release under the MIT license.

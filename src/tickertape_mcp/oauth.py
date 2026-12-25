@@ -115,7 +115,7 @@ class SingleUserOAuthProvider:
     def __init__(self, *, access_token: str, public_url: str) -> None:
         self._access_token = access_token.encode()
         self._key = hmac.new(
-            self._access_token, b"telegram-mcp oauth signing key v1", hashlib.sha256
+            self._access_token, b"tickertape-mcp oauth signing key v1", hashlib.sha256
         ).digest()
         self._issuer = public_url
         self._redeemed_codes: dict[str, float] = {}
@@ -227,7 +227,7 @@ class SingleUserOAuthProvider:
         redirect_uri = html.escape(claims["redirect_uri"])
         error_html = f'<p class="error">{html.escape(error)}</p>' if error else ""
         body = f"""<p><strong>{client_name}</strong> is asking for read-only access to the
-Telegram chats served by this Telegram MCP server.</p>
+Telegram chats served by this Tickertape server.</p>
 <p>If you approve, you will be sent to:<br><code>{redirect_uri}</code></p>
 <p class="note">Only continue if you started this connection yourself and recognize that address.</p>
 {error_html}
@@ -237,8 +237,8 @@ Telegram chats served by this Telegram MCP server.</p>
 <input id="access_token" name="access_token" type="password" autocomplete="off" required autofocus>
 <button type="submit">Approve access</button>
 </form>
-<p class="note">This is the value of TELEGRAM_MCP_AUTH_TOKEN on the server. It is not your Telegram password or login code.</p>"""
-        return _page("Authorize Telegram MCP", body, status=status)
+<p class="note">This is the value of TICKERTAPE_AUTH_TOKEN on the server. It is not your Telegram password or login code.</p>"""
+        return _page("Authorize Tickertape", body, status=status)
 
     async def handle_consent(self, http_request: Request) -> Response:
         """Show the approval page and, once the owner proves who they are, issue a code."""

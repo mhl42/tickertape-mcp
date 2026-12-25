@@ -15,8 +15,12 @@ import keyring
 from keyring.errors import KeyringError
 
 
-SERVICE_NAME = "io.github.stbeyer.telegram-mcp"
-LEGACY_SERVICE_NAMES = ("com.openai.codex.telegram-mcp",)
+SERVICE_NAME = "io.github.stbeyer.tickertape-mcp"
+# Names used by earlier releases. Credentials found there are copied over.
+LEGACY_SERVICE_NAMES = (
+    "io.github.stbeyer.telegram-mcp",
+    "com.openai.codex.telegram-mcp",
+)
 ENV_NAMES = {
     "api_id": "TELEGRAM_API_ID",
     "api_hash": "TELEGRAM_API_HASH",
@@ -96,7 +100,7 @@ def load_credentials() -> TelegramCredentials:
     if missing:
         names = ", ".join(missing)
         raise CredentialError(
-            "Telegram setup is incomplete. Run `telegram-mcp setup` locally "
+            "Telegram setup is incomplete. Run `tickertape-mcp setup` locally "
             f"(missing Keychain items: {names})."
         )
     return _parse(values["api_id"], values["api_hash"], values["session"], source="Keychain")
