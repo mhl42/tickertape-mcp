@@ -76,7 +76,7 @@ The macOS executable is self-contained: no Python, `uv`, virtual environment, or
 source code is needed. Release builds are for Apple Silicon.
 
 1. Download the latest `tickertape-mcp-macos-*.zip` from
-   [GitHub Releases](https://github.com/stbeyer/tickertape-mcp/releases).
+   [GitHub Releases](https://github.com/mhl42/tickertape-mcp/releases).
 2. Extract `tickertape-mcp` and place it somewhere stable, such as
    `~/.local/bin/tickertape-mcp`.
 3. Authorize Telegram once:
@@ -121,7 +121,7 @@ The steps below work on any container host. If you have no preference, follow
 ### 1. Build the image
 
 ```bash
-git clone https://github.com/stbeyer/tickertape-mcp.git
+git clone https://github.com/mhl42/tickertape-mcp.git
 cd tickertape-mcp
 docker build -t tickertape-mcp .
 ```
@@ -195,7 +195,7 @@ Docker, because Fly.io can build the image.
    becomes `https://<name>.fly.dev`.
 
    ```bash
-   git clone https://github.com/stbeyer/tickertape-mcp.git
+   git clone https://github.com/mhl42/tickertape-mcp.git
    cd tickertape-mcp
    fly launch --copy-config --no-deploy --ha=false --auto-stop=off --name <name>
    ```
