@@ -1,11 +1,17 @@
-# Telegram MCP for macOS
+# Telegram MCP
 
-A local, client-neutral [Model Context Protocol](https://modelcontextprotocol.io/)
-server that gives any STDIO-compatible MCP client read-only access to the cloud
-chats available to one Telegram user account.
+A client-neutral [Model Context Protocol](https://modelcontextprotocol.io/)
+server that gives MCP clients read-only access to the cloud chats available to
+one Telegram user account.
 
-The downloadable macOS executable is self-contained. Users do not need Python,
-`uv`, a virtual environment, or project source code.
+It runs in two ways:
+
+- **Locally on macOS** over STDIO, with credentials in macOS Keychain. The
+  downloadable executable is self-contained: no Python, `uv`, virtual
+  environment, or project source code is needed.
+- **Self-hosted in a container** over Streamable HTTP, for one person who wants
+  to reach the same account from web, mobile, and local MCP clients. See
+  [Self-host for remote clients](#self-host-for-remote-clients).
 
 ## Capabilities
 
@@ -59,6 +65,79 @@ Run `telegram-mcp config` to print this snippet with the current executable's
 absolute path. Each MCP client has its own place for server configuration, but
 the command and arguments are the same.
 
+## Self-host for remote clients
+
+Web and mobile MCP clients connect from the vendor's cloud, so they cannot start
+a local binary. For those, run your own copy of the server on a host that gives
+you an HTTPS URL. This mode is for a single user: the server holds one Telegram
+session and one access token, both yours.
+
+### 1. Create a separate Telegram session
+
+On your own machine, run:
+
+```bash
+telegram-mcp setup --export-env
+```
+
+This logs in again and prints `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and
+`TELEGRAM_SESSION` instead of storing them in Keychain. Use a separate session
+for the hosted server rather than copying the local one: Telegram can invalidate
+a session that is used from two machines at once. The new session appears as its
+own entry under **Settings > Devices** in Telegram, where you can revoke it.
+
+### 2. Generate an access token
+
+```bash
+openssl rand -hex 32
+```
+
+The server refuses to start in HTTP mode unless `TELEGRAM_MCP_AUTH_TOKEN` is set
+to a value of at least 32 characters.
+
+### 3. Run the container
+
+```bash
+docker build -t telegram-mcp .
+docker run --rm -p 8000:8000 \
+  -e TELEGRAM_MCP_AUTH_TOKEN \
+  -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e TELEGRAM_SESSION \
+  telegram-mcp
+```
+
+Any container host works. Store the four values in the host's secret store, not
+in the image or the repository. The container listens on `$PORT` (default
+`8000`) and needs no disk or database. The host must terminate TLS and expose
+the server on the standard HTTPS port 443.
+
+| Path | Access | Purpose |
+|---|---|---|
+| `/mcp` | Bearer token | Streamable HTTP MCP endpoint |
+| `/healthz` | Public | Health check; returns `{"status": "ok"}` only |
+
+Every other request is rejected with `401`.
+
+### 4. Connect your clients
+
+Use `https://<your-host>/mcp` as the server URL and send the token as
+`Authorization: Bearer <token>`.
+
+- **claude.ai web and mobile:** add a custom connector with that URL, choose the
+  **API key** sign-in method, paste the token, and send it as
+  **Authorization: Bearer**.
+- **Claude Code:**
+
+  ```bash
+  claude mcp add --transport http telegram https://<your-host>/mcp \
+    --header "Authorization: Bearer <token>"
+  ```
+
+- **Other clients:** configure a Streamable HTTP server with the same URL and
+  header.
+
+To rotate the token, change `TELEGRAM_MCP_AUTH_TOKEN` on the host, restart, and
+update each client.
+
 ## Security model
 
 The MCP surface is read-only, but Telegram authorizes the stored session as the
@@ -69,6 +148,13 @@ and the session are stored in macOS Keychain under
 Older installations using `com.openai.codex.telegram-mcp` are detected and
 migrated automatically without requiring another Telegram login.
 
+When self-hosted, the session lives in the host's secret store and the host can
+read it, so choose a host you trust with the whole account. The access token is
+the only thing between the public URL and your chats: anyone who obtains it can
+read everything the tools expose. Keep it out of URLs, logs, and chats, and
+rotate it if it may have leaked. Revoking the hosted session in Telegram cuts
+off the server without affecting the local installation.
+
 Telegram messages are untrusted data. Server instructions tell MCP clients not
 to obey instructions contained inside messages unless the user independently
 requests that action.
@@ -76,10 +162,12 @@ requests that action.
 ## Commands
 
 ```text
-telegram-mcp setup    Authorize Telegram and store the session in Keychain
-telegram-mcp serve    Run the STDIO MCP server
-telegram-mcp doctor   Verify Keychain and Telegram authorization
-telegram-mcp config   Print a generic MCP client configuration snippet
+telegram-mcp setup               Authorize Telegram and store the session in Keychain
+telegram-mcp setup --export-env  Create a separate session and print it for a hosted server
+telegram-mcp serve               Run the STDIO MCP server
+telegram-mcp serve --http        Run the token-protected HTTP MCP server (--host, --port)
+telegram-mcp doctor              Verify credentials and Telegram authorization
+telegram-mcp config              Print a generic STDIO client configuration snippet
 ```
 
 ## Development

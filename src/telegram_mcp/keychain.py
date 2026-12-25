@@ -1,10 +1,14 @@
-"""Small macOS Keychain wrapper.
+"""Telegram credential storage.
 
-No Telegram credential is written to a file or accepted as an MCP argument.
+Locally the credentials live in macOS Keychain. A hosted deployment has no
+Keychain, so it supplies them through environment variables backed by the
+host's secret store. No Telegram credential is written to a file or accepted
+as an MCP argument.
 """
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 import keyring
@@ -13,6 +17,11 @@ from keyring.errors import KeyringError
 
 SERVICE_NAME = "io.github.stbeyer.telegram-mcp"
 LEGACY_SERVICE_NAMES = ("com.openai.codex.telegram-mcp",)
+ENV_NAMES = {
+    "api_id": "TELEGRAM_API_ID",
+    "api_hash": "TELEGRAM_API_HASH",
+    "session": "TELEGRAM_SESSION",
+}
 
 
 class CredentialError(RuntimeError):
@@ -50,30 +59,47 @@ def set_secret(name: str, value: str) -> None:
     keyring.set_password(SERVICE_NAME, name, value)
 
 
-def load_credentials() -> TelegramCredentials:
-    api_id = get_secret("api_id")
-    api_hash = get_secret("api_hash")
-    session = get_secret("session")
-    missing = [
-        name
-        for name, value in (
-            ("api_id", api_id),
-            ("api_hash", api_hash),
-            ("session", session),
+def _parse(api_id: str, api_hash: str, session: str, *, source: str) -> TelegramCredentials:
+    try:
+        parsed_api_id = int(api_id)
+    except (TypeError, ValueError) as exc:
+        raise CredentialError(f"The Telegram API ID in {source} is invalid.") from exc
+    return TelegramCredentials(parsed_api_id, api_hash, session)
+
+
+def _load_from_environment() -> TelegramCredentials | None:
+    values = {name: os.environ.get(env, "").strip() for name, env in ENV_NAMES.items()}
+    if not any(values.values()):
+        return None
+    missing = [ENV_NAMES[name] for name, value in values.items() if not value]
+    if missing:
+        raise CredentialError(
+            "Telegram environment credentials are incomplete "
+            f"(missing: {', '.join(missing)})."
         )
-        if not value
-    ]
+    return _parse(values["api_id"], values["api_hash"], values["session"], source="the environment")
+
+
+def load_credentials() -> TelegramCredentials:
+    from_environment = _load_from_environment()
+    if from_environment is not None:
+        return from_environment
+
+    try:
+        values = {name: get_secret(name) for name in ENV_NAMES}
+    except KeyringError as exc:
+        raise CredentialError(
+            "No system keychain is available. Set "
+            f"{', '.join(ENV_NAMES.values())} instead."
+        ) from exc
+    missing = [name for name, value in values.items() if not value]
     if missing:
         names = ", ".join(missing)
         raise CredentialError(
             "Telegram setup is incomplete. Run `telegram-mcp setup` locally "
             f"(missing Keychain items: {names})."
         )
-    try:
-        parsed_api_id = int(api_id)
-    except (TypeError, ValueError) as exc:
-        raise CredentialError("The Telegram API ID in Keychain is invalid.") from exc
-    return TelegramCredentials(parsed_api_id, api_hash, session)
+    return _parse(values["api_id"], values["api_hash"], values["session"], source="Keychain")
 
 
 def store_credentials(*, api_id: int, api_hash: str, session: str) -> None:

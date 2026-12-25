@@ -5,6 +5,12 @@ import pytest
 from telegram_mcp import keychain
 
 
+@pytest.fixture(autouse=True)
+def no_environment_credentials(monkeypatch) -> None:
+    for env in keychain.ENV_NAMES.values():
+        monkeypatch.delenv(env, raising=False)
+
+
 def test_load_credentials_reports_missing_items(monkeypatch) -> None:
     monkeypatch.setattr(keychain, "get_secret", lambda name: None)
     with pytest.raises(keychain.CredentialError, match="api_id, api_hash, session"):
@@ -37,3 +43,32 @@ def test_get_secret_migrates_legacy_keychain_item(monkeypatch) -> None:
 
     assert keychain.get_secret("session") == "legacy-session"
     assert stored == [(keychain.SERVICE_NAME, "session", "legacy-session")]
+
+
+def test_environment_credentials_take_precedence_over_keychain(monkeypatch) -> None:
+    def fail(name: str) -> str | None:
+        raise AssertionError("Keychain must not be read when the environment is set")
+
+    monkeypatch.setattr(keychain, "get_secret", fail)
+    monkeypatch.setenv("TELEGRAM_API_ID", "456")
+    monkeypatch.setenv("TELEGRAM_API_HASH", "env-hash")
+    monkeypatch.setenv("TELEGRAM_SESSION", "env-session")
+    assert keychain.load_credentials() == keychain.TelegramCredentials(
+        456, "env-hash", "env-session"
+    )
+
+
+def test_partial_environment_credentials_are_an_error(monkeypatch) -> None:
+    monkeypatch.setattr(keychain, "get_secret", lambda name: "from-keychain")
+    monkeypatch.setenv("TELEGRAM_SESSION", "env-session")
+    with pytest.raises(keychain.CredentialError, match="TELEGRAM_API_ID, TELEGRAM_API_HASH"):
+        keychain.load_credentials()
+
+
+def test_missing_keychain_backend_points_to_environment(monkeypatch) -> None:
+    def no_backend(name: str) -> str | None:
+        raise keychain.KeyringError("no backend")
+
+    monkeypatch.setattr(keychain, "get_secret", no_backend)
+    with pytest.raises(keychain.CredentialError, match="TELEGRAM_SESSION"):
+        keychain.load_credentials()
