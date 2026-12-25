@@ -202,7 +202,9 @@ request is rejected with `401`.
 
 ## Security model
 
-Read [SECURITY.md](SECURITY.md) before hosting this anywhere. In short:
+[SECURITY.md](SECURITY.md) describes the full security model: who you are
+trusting, what the server enforces, how OAuth sign-in resists takeover, and the
+known limitations. Read it before hosting this anywhere. In short:
 
 - **The session is the account.** The tools are read-only, but Telegram
   authorizes the stored session as you, with no narrower scope. Anyone who
@@ -210,12 +212,19 @@ Read [SECURITY.md](SECURITY.md) before hosting this anywhere. In short:
   `io.github.stbeyer.telegram-mcp`; hosted, it lives in your host's secret store
   and the host can read it, so choose a host you trust with the whole account.
 - **The access token guards the hosted endpoint.** Anyone who obtains it can
-  read everything the tools expose. Keep it out of URLs, logs, and chats.
+  read everything the tools expose. Generate it randomly, and keep it out of
+  URLs, logs, and chats.
+- **Your AI provider sees what the tools return.** Chat lists, messages, and
+  search results are sent to the client you connect.
 - **OAuth stores nothing.** Client registrations and tokens are signed with a
   key derived from the access token, so they survive restarts without a
   database. The trade-off is that a single OAuth token cannot be revoked on its
-  own; changing the access token revokes all of them. Access tokens last one
-  hour and refresh tokens 30 days.
+  own, and a stolen refresh token can keep renewing itself; changing the access
+  token revokes all of them. Approve only sign-ins you started yourself.
+- **One server, one account.** Nobody can attach their own Telegram account to
+  your server. To serve a second person, run a second instance with their
+  session and their own access token, and note that the host operator can read
+  every hosted session.
 - **Messages are untrusted input.** Anyone can send you a Telegram message
   containing instructions aimed at your AI client. The server tells clients not
   to follow instructions found in messages, but that is advice, not
