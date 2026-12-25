@@ -101,7 +101,7 @@ Continue with [Authorize and connect](#authorize-and-connect).
 Install [uv](https://docs.astral.sh/uv/) and Git, then run:
 
 ```bash
-uv tool install --python 3.12 git+https://github.com/stbeyer/tickertape-mcp
+uv tool install --python 3.12 git+https://github.com/mhl42/tickertape-mcp
 ```
 
 If the `tickertape-mcp` command is not found afterwards, run
